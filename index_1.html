@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Plotting Koordinat ke Grid</title><style>
+:root{--bg:#e9ebee;--bar:#fff;--ink:#1b1f24;--mut:#5b6570;--acc:#0b5cab;--line:#cfd5db;--warn:#b3261e;--ok:#1b7f3b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181c;--bar:#22272d;--ink:#e8ebee;--mut:#9aa5b1;--acc:#6ab0f5;--line:#3a424b;--warn:#ff8a80;--ok:#7fd99a}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+.bar{background:var(--bar);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,select,input,textarea{font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bar);color:var(--ink);box-sizing:border-box}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+label{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:4px}
+#info{font-size:12px;color:var(--mut);line-height:1.35}
+#info b{color:var(--warn);font-weight:600}
+#sv{font-size:12px;color:var(--ok);margin-left:auto}
+#wrap{flex:1;min-height:110px;position:relative;touch-action:none;cursor:grab}
+svg{width:100%;height:100%;display:block}
+#panel{background:var(--bar);border-top:1px solid var(--line);padding:8px 10px;max-height:55%;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+#panel[hidden],.row[hidden]{display:none}
+#paste{width:100%;height:52px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.li{display:grid;grid-template-columns:1.3fr 1fr 1fr .8fr 78px 30px;gap:4px}
+.li select{width:100%;min-width:0;padding:5px 2px;font-size:12px}
+.ty{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:5px}
+.ty .r{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ty input[type=text],.ty input[type=number]{padding:5px 6px;font-size:12px}
+.li input{width:100%;min-width:0;padding:5px 6px;font-size:12px}
+.li button{padding:5px 0;font-size:12px}
+.h{font-size:11px;color:var(--mut)}
+.sec{font-size:12px;font-weight:600}
+#msg{font-size:12px;color:var(--mut)}
+#msg.err{color:var(--warn)}
+.fb{position:relative;overflow:hidden;display:inline-block;padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--ink);background:var(--bar);cursor:pointer}button:disabled{opacity:.4}
+input[type=color]{width:36px;height:30px;padding:2px;cursor:pointer}
+.ln{display:grid;grid-template-columns:36px 1fr auto 30px;gap:6px;align-items:center}
+.ln span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trow.mini>*:not(.keep){display:none}
+#trow.mini{flex-wrap:nowrap;align-items:center}
+#trow.mini #tq{display:block;flex:1;min-width:60px}
+.fb input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0;padding:0;border:0}
+</style></head><body><div class="bar">
+  <div class="row" id="steps"></div>
+  <div class="row">
+    <button id="undo" disabled="">↶ Undo</button><button id="redo" disabled="">↷ Redo</button>
+    <button id="dbtn" class="">Data koordinat</button>
+    <label>Skala 1:<select id="sc"><option value="auto">Auto</option><option>200</option><option selected="">250</option><option>300</option><option>500</option><option>1000</option></select></label>
+    <label><input type="checkbox" id="boost"> Tebalkan tampilan</label>
+    <label><input type="checkbox" id="cont"> Kontur</label>
+    <button id="fit">Fit</button><button id="tbtn" class="">Tutorial kontur</button>
+    <button id="xbtn" class="">Simpan file</button>
+    <span id="sv"></span>
+  </div>
+  <div class="row" id="xrow" hidden=""><button id="xpdf">PDF</button><button id="xpng">Foto PNG (tahap aktif)</button><span class="h">Simpan foto:</span><button id="xp1">1 Layout</button><button id="xp2">2 Grid bantu</button><button id="xp3">3 Plot titik</button><button id="xp4">4 Final</button><button id="xp5">5 Sambung</button><button id="xpall">Semua 1-5</button><button id="xhtml">HTML interaktif</button><span class="h">Data:</span><button id="xcsv">Koordinat saja (CSV)</button><button id="xjson">Proyek lengkap (JSON)</button><label class="fb">Buka proyek (JSON)<input type="file" id="fjson" accept=".json,application/json"></label><span id="xm" class="h"></span></div>
+  <div class="row mini" id="trow" hidden=""><button id="tmin" class="keep" title="Kecilkan / besarkan panel tutorial">▸ Besarkan</button><button id="tprev" class="keep">◀</button><button id="tnext" class="keep">▶</button><button id="tpick">Pilih titik</button><label>Jarak titik (0 = semua) <input id="tdm" value="0" inputmode="decimal" style="width:40px"> m</label><label>Maks. sisi segitiga <input id="tmx" value="12" inputmode="decimal" style="width:40px"> m</label><div id="tsel" hidden="" style="flex-basis:100%"></div><label><input type="checkbox" id="tcm" checked=""> Jarak cm</label><label>Interval <input id="ttv" value="0.125" inputmode="decimal" style="width:44px"> m</label><input type="range" id="tq" class="keep" min="0" max="33" value="0" style="flex:1;min-width:120px;padding:0"><span id="tl" class="h keep">Langkah 34/34</span><div id="tx" style="flex-basis:100%;font-size:13px;line-height:1.45"><b>Langkah 5 · Haluskan.</b> <span style="background:#d50000;color:#fff;padding:1px 6px;border-radius:4px;font-weight:600;white-space:nowrap;box-shadow:0 0 0 1px #8886">━ garis merah</span> yang patah-patah dibuat melengkung. Inilah kontur interval 0,125 m. <b>Ketuk garis kontur</b> untuk melihat elevasinya. <span style="background:#9bb3d6;color:#000;padding:1px 6px;border-radius:4px;font-weight:600;white-space:nowrap;box-shadow:0 0 0 1px #8886">━ Garis biru pucat</span> = segitiga bantu, boleh dihapus.</div></div><div id="info"></div>
+</div><div id="wrap"><svg id="s" xmlns="http://www.w3.org/2000/svg"><g id="g"></g><g id="tipg"></g></svg></div><div id="panel" hidden="">
+  <div class="sec">1. Ketik koordinat</div>
+  <div class="li" style="grid-template-columns:1.3fr 1fr 1fr .8fr auto"><input id="an" placeholder="Nama"><input id="ax" placeholder="X (E)" inputmode="decimal"><input id="ay" placeholder="Y (N)" inputmode="decimal"><input id="az" placeholder="Z" inputmode="decimal"><button id="add">Tambah</button></div>
+  <select id="at"></select>
+  <div class="row"><button id="sortaz">Urutkan nama A→Z</button><button id="sortza">Z→A</button></div>
+  <div class="sec">Ubah Z sekaligus <span class="h">(titik lain tetap, tidak perlu input ulang)</span></div>
+  <div class="row"><label>Terapkan ke <select id="zscope"><option value="all">Semua titik</option><option value="sel">Hanya yang dicentang di daftar</option></select></label></div>
+  <div class="row"><label>Geser Z <input id="zoff" placeholder="+0,5 atau -0,25" inputmode="decimal" style="width:110px"> m</label><button id="zshift">Geser</button></div>
+  <textarea id="zpaste" placeholder="Tempel Z baru. Satu angka per baris = sesuai urutan daftar (tulis - untuk melewati baris). Atau Nama, Z per baris = dicocokkan lewat nama titik."></textarea>
+  <div class="row"><button id="zapply">Ganti Z dari tempelan</button><span id="zm" class="h"></span></div>
+  <div class="sec">2. Upload tabel (screenshot, Excel, CSV)</div>
+  <div class="row">
+    <label class="fb">Foto / screenshot<input type="file" id="fimg" accept="image/*"></label><label class="fb">Excel / CSV<input type="file" id="ffile" accept=".xlsx,.xls,.csv,.tsv,.txt"></label>
+    <select id="mode"><option value="replace">Ganti semua data</option><option value="append">Tambahkan ke data</option></select>
+  </div>
+  <div id="msg" class=""></div>
+  <div class="sec">3. Atau tempel dari spreadsheet</div>
+  <textarea id="paste" placeholder="Nama, X, Y, Z (Z opsional) per baris. Pisah dengan tab, titik koma, atau koma"></textarea>
+  <div class="row"><button id="addp" class="">+ Tambah tempelan (data lama tetap)</button><button id="apply">Ganti semua dengan tempelan</button><button id="reset">Data contoh</button><button id="clear">Kosongkan</button></div>
+  <div class="sec">4. Jenis titik (tambah sebanyak-banyaknya)</div>
+  <div id="tlist"></div>
+  <div class="row"><button id="tadd">+ Tambah jenis</button><button id="tre">Cek ulang jenis dari nama titik</button></div>
+  <div class="h">Awalan nama: titik yang namanya diawali kata itu otomatis masuk jenis ini (pisah koma, contoh: BM, TK). “Sambung” menggaris semua titik sejenis (garis ini hanya tampil di tahap 5 Sambung), “Tutup” menyambung balik ke titik awal, “Kontrol” dipakai menentukan titik tengah peta.</div>
+  <div class="sec">5. Garis hubung antar titik</div>
+  <div class="row"><button id="lnew" class="">Mulai sambung titik</button><label>Warna <input type="color" id="lcol" value="#e0301e"></label><label><input type="checkbox" id="lclose"> Tutup (kembali ke titik awal)</label><label><input type="checkbox" id="lhatch"> Arsir</label><label><input type="checkbox" id="lthick"> Tebal</label><button id="lcancel" hidden="">Batal</button></div>
+  <div class="row" id="lpick" hidden=""><select id="lsel"></select><button id="ladd">+ Titik</button><button id="lback">Hapus titik terakhir</button></div>
+  <div class="h" id="lhint"></div>
+  <div id="llist"></div>
+  <div class="sec">6. Kontur (dari kolom Z)</div>
+  <div class="row"><label>Interval <input id="ci" value="1" inputmode="decimal" style="width:52px"> m</label><label>Indeks tiap <input id="cx" value="5" inputmode="numeric" style="width:42px"> garis</label><label>Warna <input type="color" id="ccol" value="#a0522d"></label></div>
+  <div class="row"><label><input type="checkbox" id="csm" checked=""> Haluskan garis</label><label>Maks. jarak titik <input id="cmax" placeholder="bebas" inputmode="decimal" style="width:56px"> m</label><label><input type="checkbox" id="zlab"> Tampilkan Z di label titik</label></div>
+  <div class="h">Isi kolom Z (elevasi) tiap titik, lalu centang “Kontur” di atas. Kontur dibuat dari jaring segitiga antar titik, butuh minimal 3 titik ber-Z. Isi “Maks. jarak titik” untuk membuang segitiga panjang di tepi sebaran titik.</div>
+  <div class="h">Jenis titik otomatis dari awalan nama (atur di bagian Jenis titik) dan bisa diganti lewat kolom Jenis. Semua perubahan tersimpan otomatis.</div>
+  <div class="row"><button id="selall">Pilih semua</button><button id="selnone">Batal pilih</button><button id="seldel" disabled="">Hapus terpilih (0)</button></div>
+  <div class="li h" style="grid-template-columns:22px 1.3fr 1fr 1fr .8fr 78px 30px"><span></span><span>Nama</span><span>X (E)</span><span>Y (N)</span><span>Z</span><span>Jenis</span><span></span></div>
+  <div id="list"></div>
+</div><script>window.__INIT={"rows":"[{\"n\":\"BM 1\",\"x\":\"1000\",\"y\":\"1000\",\"z\":\"100\",\"t\":\"K\",\"id\":\"pmx0yrtf30jzg\",\"cv\":false},{\"n\":\"BM 2\",\"x\":\"1019.759515\",\"y\":\"996.9963474\",\"z\":\"102.2888\",\"t\":\"K\",\"id\":\"pmx0yrtf318c3\",\"cv\":false},{\"n\":\"BM 3\",\"x\":\"1031.419452\",\"y\":\"983.2980474\",\"z\":\"101.7125\",\"t\":\"K\",\"id\":\"pmx0yrtf32agl\",\"cv\":false},{\"n\":\"BM 4\",\"x\":\"1018.442863\",\"y\":\"941.328994\",\"z\":\"101.707\",\"t\":\"K\",\"id\":\"pmx0yrtf337m1\",\"cv\":false},{\"n\":\"BM 5\",\"x\":\"994.0073656\",\"y\":\"939.2105542\",\"z\":\"100.8007\",\"t\":\"K\",\"id\":\"pmx0yrtf34t92\",\"cv\":false},{\"n\":\"1\",\"x\":\"1043.033885\",\"y\":\"987.6414268\",\"z\":\"102.773\",\"t\":\"pmwvzamuvo59t\",\"id\":\"pmx0yrtf35vzd\",\"cv\":true},{\"n\":\"2\",\"x\":\"1024.078526\",\"y\":\"980.6616084\",\"z\":\"102.992\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0yrtf36cu6\",\"cv\":false},{\"n\":\"3\",\"x\":\"1021.56946\",\"y\":\"976.4440227\",\"z\":\"102.951\",\"t\":\"pmwvz842yjo6z\",\"id\":\"pmx0yrtf371xb\",\"cv\":false},{\"n\":\"4\",\"x\":\"1020.109621\",\"y\":\"969.294915\",\"z\":\"102.976\",\"t\":\"pmwvz842yjo6z\",\"id\":\"pmx0yrtf38okt\",\"cv\":false},{\"n\":\"5\",\"x\":\"1035.911022\",\"y\":\"985.4948177\",\"z\":\"102.851\",\"t\":\"T\",\"id\":\"pmx0yrtf39bny\",\"cv\":true},{\"n\":\"6\",\"x\":\"1031.543972\",\"y\":\"976.299155\",\"z\":\"103.221\",\"t\":\"T\",\"id\":\"pmx0yrtf3a9rh\",\"cv\":false},{\"n\":\"7\",\"x\":\"1030.159614\",\"y\":\"970.3592372\",\"z\":\"103.276\",\"t\":\"T\",\"id\":\"pmx0yrtf3bod6\",\"cv\":false},{\"n\":\"8\",\"x\":\"1019.692738\",\"y\":\"967.0966835\",\"z\":\"103.041\",\"t\":\"T\",\"id\":\"pmx0yrtf3c558\",\"cv\":false},{\"n\":\"9\",\"x\":\"1019.268356\",\"y\":\"958.0720514\",\"z\":\"103.091\",\"t\":\"T\",\"id\":\"pmx0yrtf3drrn\",\"cv\":false},{\"n\":\"10\",\"x\":\"1018.541995\",\"y\":\"955.0992691\",\"z\":\"103.106\",\"t\":\"T\",\"id\":\"pmx0yrtf3e344\",\"cv\":false},{\"n\":\"11\",\"x\":\"1018.010176\",\"y\":\"952.053987\",\"z\":\"103.111\",\"t\":\"T\",\"id\":\"pmx0yrtf3frqs\",\"cv\":false},{\"n\":\"12\",\"x\":\"1017.274971\",\"y\":\"949.1083755\",\"z\":\"103.096\",\"t\":\"T\",\"id\":\"pmx0yrtf3g67u\",\"cv\":false},{\"n\":\"14\",\"x\":\"1025.918972\",\"y\":\"991.8913414\",\"z\":\"103.8482\",\"t\":\"pmwvzamuvo59t\",\"id\":\"pmx0ysxgfh5bd\",\"cv\":true},{\"n\":\"15\",\"x\":\"1026.359469\",\"y\":\"996.9717744\",\"z\":\"103.8142\",\"t\":\"pmwvzamuvo59t\",\"id\":\"pmx0ysxgfidsy\",\"cv\":false},{\"n\":\"16\",\"x\":\"1018.128636\",\"y\":\"991.0146894\",\"z\":\"103.8362\",\"t\":\"pmwvza25gn1sn\",\"id\":\"pmx0ysxgfj06z\",\"cv\":false},{\"n\":\"17\",\"x\":\"1018.258993\",\"y\":\"992.6479646\",\"z\":\"103.8492\",\"t\":\"pmwvza25gn1sn\",\"id\":\"pmx0ysxgfkk02\",\"cv\":false},{\"n\":\"18\",\"x\":\"1015.535469\",\"y\":\"992.7351933\",\"z\":\"103.8552\",\"t\":\"pmwvza25gn1sn\",\"id\":\"pmx0ysxgfl4ja\",\"cv\":false},{\"n\":\"19\",\"x\":\"1015.389817\",\"y\":\"991.0242677\",\"z\":\"103.4422\",\"t\":\"pmwvza25gn1sn\",\"id\":\"pmx0ysxgfmlos\",\"cv\":false},{\"n\":\"20\",\"x\":\"1014.560862\",\"y\":\"990.1455079\",\"z\":\"103.8402\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfntpw\",\"cv\":false},{\"n\":\"21\",\"x\":\"1014.656269\",\"y\":\"991.364573\",\"z\":\"103.8692\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfoal2\",\"cv\":false},{\"n\":\"22\",\"x\":\"1012.645101\",\"y\":\"991.4840786\",\"z\":\"103.8172\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfpn5c\",\"cv\":false},{\"n\":\"23\",\"x\":\"1013.126567\",\"y\":\"994.7593857\",\"z\":\"103.8592\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfq0rt\",\"cv\":false},{\"n\":\"24\",\"x\":\"1009.219435\",\"y\":\"995.8708648\",\"z\":\"105.0442\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfrgr3\",\"cv\":false},{\"n\":\"25\",\"x\":\"1019.284041\",\"y\":\"1001.169347\",\"z\":\"103.8362\",\"t\":\"pmwvz9nzomqxj\",\"id\":\"pmx0ysxgfsh01\",\"cv\":false},{\"n\":\"26\",\"x\":\"1019.100719\",\"y\":\"998.8847297\",\"z\":\"103.8422\",\"t\":\"pmwvz9nzomqxj\",\"id\":\"pmx0ysxgftdhi\",\"cv\":false},{\"n\":\"27\",\"x\":\"1017.43324\",\"y\":\"999.1937189\",\"z\":\"103.8372\",\"t\":\"pmwvz9nzomqxj\",\"id\":\"pmx0ysxgfuxwo\",\"cv\":false},{\"n\":\"28\",\"x\":\"1021.047845\",\"y\":\"997.5442583\",\"z\":\"103.8252\",\"t\":\"T\",\"id\":\"pmx0ysxgfvzky\",\"cv\":false},{\"n\":\"29\",\"x\":\"1025.961942\",\"y\":\"989.4088643\",\"z\":\"103.8462\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfwmyv\",\"cv\":false},{\"n\":\"30\",\"x\":\"1004.500401\",\"y\":\"997.8213778\",\"z\":\"101.5185\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfxmcu\",\"cv\":false},{\"n\":\"31\",\"x\":\"1001.58383\",\"y\":\"990.1262224\",\"z\":\"101.9285\",\"t\":\"pmwvz7xsmi9ot\",\"id\":\"pmx0ysxgfyo7n\",\"cv\":true},{\"n\":\"32\",\"x\":\"999.4254786\",\"y\":\"999.1815104\",\"z\":\"101.4435\",\"t\":\"D\",\"id\":\"pmx0ysxgfzray\",\"cv\":true},{\"n\":\"33\",\"x\":\"988.7979128\",\"y\":\"1009.975632\",\"z\":\"102.0235\",\"t\":\"T\",\"id\":\"pmx0ysxgf10cdn\",\"cv\":false},{\"n\":\"34\",\"x\":\"988.7425525\",\"y\":\"1006.501529\",\"z\":\"97.9615\",\"t\":\"T\",\"id\":\"pmx0ysxgf11610\",\"cv\":false},{\"n\":\"35\",\"x\":\"990.0661777\",\"y\":\"1001.148553\",\"z\":\"102.1685\",\"t\":\"T\",\"id\":\"pmx0ysxgf12a8p\",\"cv\":false},{\"n\":\"36\",\"x\":\"990.3253201\",\"y\":\"997.4700655\",\"z\":\"102.1535\",\"t\":\"T\",\"id\":\"pmx0ysxgf13kdo\",\"cv\":false},{\"n\":\"37\",\"x\":\"991.9215683\",\"y\":\"991.1265034\",\"z\":\"102.2235\",\"t\":\"T\",\"id\":\"pmx0ysxgf14umc\",\"cv\":false},{\"n\":\"38\",\"x\":\"992.4661415\",\"y\":\"987.0292261\",\"z\":\"102.2535\",\"t\":\"T\",\"id\":\"pmx0ysxgf15o2t\",\"cv\":false},{\"n\":\"39\",\"x\":\"992.4121099\",\"y\":\"982.5809322\",\"z\":\"102.3235\",\"t\":\"T\",\"id\":\"pmx0ysxgf16yr6\",\"cv\":false},{\"n\":\"40\",\"x\":\"993.6191925\",\"y\":\"974.7951335\",\"z\":\"102.2985\",\"t\":\"T\",\"id\":\"pmx0ysxgf17fa9\",\"cv\":false},{\"n\":\"41\",\"x\":\"993.838187\",\"y\":\"971.6621797\",\"z\":\"102.2535\",\"t\":\"T\",\"id\":\"pmx0ysxgf187rc\",\"cv\":true},{\"n\":\"42\",\"x\":\"993.3462341\",\"y\":\"966.6574236\",\"z\":\"102.1385\",\"t\":\"T\",\"id\":\"pmx0ysxgf19mnn\",\"cv\":false},{\"n\":\"43\",\"x\":\"993.2655719\",\"y\":\"963.6180336\",\"z\":\"102.0835\",\"t\":\"T\",\"id\":\"pmx0ysxgf1at1m\",\"cv\":false},{\"n\":\"46\",\"x\":\"1005.639765\",\"y\":\"947.9199489\",\"z\":\"102.5155\",\"t\":\"T\",\"id\":\"pmx0ytndk1bnwz\",\"cv\":false},{\"n\":\"47\",\"x\":\"1004.026781\",\"y\":\"949.9554976\",\"z\":\"102.6615\",\"t\":\"T\",\"id\":\"pmx0ytndk1c5yq\",\"cv\":false},{\"n\":\"48\",\"x\":\"1006.008537\",\"y\":\"953.1908497\",\"z\":\"103.1263\",\"t\":\"T\",\"id\":\"pmx0ytndk1dsln\",\"cv\":false},{\"n\":\"49\",\"x\":\"1008.563824\",\"y\":\"960.3122652\",\"z\":\"102.5035\",\"t\":\"T\",\"id\":\"pmx0ytndk1e7lm\",\"cv\":false},{\"n\":\"50\",\"x\":\"1013.16317\",\"y\":\"966.1507567\",\"z\":\"103.9068\",\"t\":\"pmwvz842yjo6z\",\"id\":\"pmx0ytndk1fy48\",\"cv\":false},{\"n\":\"52\",\"x\":\"1005.316837\",\"y\":\"969.3591173\",\"z\":\"103.4722\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0yv2ps1inhl\",\"cv\":false},{\"n\":\"53\",\"x\":\"1004.903013\",\"y\":\"970.2539894\",\"z\":\"103.4727\",\"t\":\"T\",\"id\":\"pmx0yv2ps1jaiy\",\"cv\":false},{\"n\":\"55\",\"x\":\"988.4854769\",\"y\":\"944.9992281\",\"z\":\"102.9752\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgy1kf4m\",\"cv\":true},{\"n\":\"56\",\"x\":\"989.4814958\",\"y\":\"946.2870295\",\"z\":\"103.0392\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgy1lx45\",\"cv\":false},{\"n\":\"57\",\"x\":\"990.3359823\",\"y\":\"947.6462489\",\"z\":\"103.0932\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1mn2y\",\"cv\":false},{\"n\":\"58\",\"x\":\"991.3694029\",\"y\":\"948.6488354\",\"z\":\"103.1482\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1nhlu\",\"cv\":false},{\"n\":\"59\",\"x\":\"992.1480849\",\"y\":\"950.255149\",\"z\":\"103.2672\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1oa15\",\"cv\":true},{\"n\":\"60\",\"x\":\"992.8260176\",\"y\":\"951.5541524\",\"z\":\"103.3452\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1pvd0\",\"cv\":false},{\"n\":\"61\",\"x\":\"993.4832505\",\"y\":\"953.0005978\",\"z\":\"103.4222\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1qf54\",\"cv\":false},{\"n\":\"62\",\"x\":\"994.0909554\",\"y\":\"954.4103243\",\"z\":\"103.5232\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1rut5\",\"cv\":false},{\"n\":\"63\",\"x\":\"994.6677262\",\"y\":\"956.1977236\",\"z\":\"103.6262\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1s9v6\",\"cv\":false},{\"n\":\"64\",\"x\":\"995.0699448\",\"y\":\"957.3795092\",\"z\":\"103.7182\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1t6id\",\"cv\":true},{\"n\":\"65\",\"x\":\"995.7281239\",\"y\":\"959.5378509\",\"z\":\"103.8252\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1u94m\",\"cv\":false},{\"n\":\"66\",\"x\":\"996.1736934\",\"y\":\"961.5055541\",\"z\":\"103.8872\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1vwlx\",\"cv\":false},{\"n\":\"67\",\"x\":\"996.4013216\",\"y\":\"962.6888202\",\"z\":\"103.9172\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1wfzi\",\"cv\":false},{\"n\":\"68\",\"x\":\"996.2767172\",\"y\":\"964.107342\",\"z\":\"103.9722\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1x428\",\"cv\":true},{\"n\":\"69\",\"x\":\"996.5824056\",\"y\":\"965.8865578\",\"z\":\"103.9232\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1yk5y\",\"cv\":false},{\"n\":\"70\",\"x\":\"996.5812171\",\"y\":\"967.2928491\",\"z\":\"104.0832\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz1zamb\",\"cv\":false},{\"n\":\"71\",\"x\":\"996.5038321\",\"y\":\"969.1065013\",\"z\":\"104.1332\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz20kg2\",\"cv\":false},{\"n\":\"72\",\"x\":\"996.2956143\",\"y\":\"970.7275959\",\"z\":\"104.1792\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz21x3s\",\"cv\":false},{\"n\":\"73\",\"x\":\"1001.707485\",\"y\":\"974.1726501\",\"z\":\"104.0822\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz22o9d\",\"cv\":false},{\"n\":\"74\",\"x\":\"1002.028854\",\"y\":\"972.6622465\",\"z\":\"104.0412\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz23zz9\",\"cv\":false},{\"n\":\"75\",\"x\":\"1002.586887\",\"y\":\"969.4157162\",\"z\":\"103.9202\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz24bzb\",\"cv\":true},{\"n\":\"76\",\"x\":\"1002.741556\",\"y\":\"967.9109708\",\"z\":\"103.8732\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz25boi\",\"cv\":false},{\"n\":\"77\",\"x\":\"1002.816742\",\"y\":\"966.2097187\",\"z\":\"103.8292\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz26nc6\",\"cv\":false},{\"n\":\"78\",\"x\":\"1002.865044\",\"y\":\"964.7162697\",\"z\":\"103.7862\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz27nfd\",\"cv\":false},{\"n\":\"79\",\"x\":\"1002.884183\",\"y\":\"963.2222621\",\"z\":\"103.7412\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz28xqf\",\"cv\":true},{\"n\":\"80\",\"x\":\"1002.722609\",\"y\":\"961.5722299\",\"z\":\"103.6912\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz295ly\",\"cv\":false},{\"n\":\"81\",\"x\":\"1002.468686\",\"y\":\"959.5183373\",\"z\":\"103.6192\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2aujm\",\"cv\":false},{\"n\":\"82\",\"x\":\"1002.039627\",\"y\":\"957.9626946\",\"z\":\"103.5432\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2bg34\",\"cv\":true},{\"n\":\"83\",\"x\":\"1001.664133\",\"y\":\"956.5994563\",\"z\":\"103.4842\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2c1na\",\"cv\":false},{\"n\":\"84\",\"x\":\"1001.143436\",\"y\":\"955.0799114\",\"z\":\"103.3902\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2dgcy\",\"cv\":false},{\"n\":\"85\",\"x\":\"1000.781862\",\"y\":\"953.7055948\",\"z\":\"103.3392\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2ehz1\",\"cv\":false},{\"n\":\"86\",\"x\":\"1000.181716\",\"y\":\"951.9979464\",\"z\":\"103.2592\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2faqi\",\"cv\":false},{\"n\":\"87\",\"x\":\"999.8078985\",\"y\":\"950.8447201\",\"z\":\"103.2042\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2gy86\",\"cv\":false},{\"n\":\"88\",\"x\":\"999.5379247\",\"y\":\"949.4072652\",\"z\":\"103.0362\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2h6t5\",\"cv\":true},{\"n\":\"89\",\"x\":\"988.1729467\",\"y\":\"1009.226094\",\"z\":\"102.2735\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2ikkb\",\"cv\":true},{\"n\":\"90\",\"x\":\"992.308006\",\"y\":\"1009.210496\",\"z\":\"102.1585\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz2jyuw\",\"cv\":false},{\"n\":\"91\",\"x\":\"994.450473\",\"y\":\"1009.497513\",\"z\":\"102.1935\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2k32h\",\"cv\":true},{\"n\":\"92\",\"x\":\"989.1841067\",\"y\":\"1007.212243\",\"z\":\"102.2985\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2l3f1\",\"cv\":false},{\"n\":\"93\",\"x\":\"992.9241688\",\"y\":\"1007.066301\",\"z\":\"102.1835\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz2ma8b\",\"cv\":false},{\"n\":\"94\",\"x\":\"994.8885439\",\"y\":\"1007.407632\",\"z\":\"102.2435\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2nwuv\",\"cv\":false},{\"n\":\"95\",\"x\":\"989.4590844\",\"y\":\"1005.734902\",\"z\":\"102.3085\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2o1zs\",\"cv\":false},{\"n\":\"96\",\"x\":\"992.3164196\",\"y\":\"1006.400203\",\"z\":\"102.1985\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz2pdv2\",\"cv\":false},{\"n\":\"97\",\"x\":\"995.0667967\",\"y\":\"1006.297897\",\"z\":\"102.2585\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2q970\",\"cv\":false},{\"n\":\"98\",\"x\":\"995.1244937\",\"y\":\"1005.022891\",\"z\":\"102.2735\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2r2ya\",\"cv\":false},{\"n\":\"99\",\"x\":\"993.1086603\",\"y\":\"1004.063181\",\"z\":\"102.2235\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz2somu\",\"cv\":false},{\"n\":\"100\",\"x\":\"989.8467591\",\"y\":\"1004.232221\",\"z\":\"102.3035\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2tmue\",\"cv\":false},{\"n\":\"101\",\"x\":\"989.4138762\",\"y\":\"1002.988977\",\"z\":\"102.3185\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2ub2r\",\"cv\":false},{\"n\":\"102\",\"x\":\"993.6477091\",\"y\":\"1002.940816\",\"z\":\"102.2435\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz2vx1k\",\"cv\":true},{\"n\":\"103\",\"x\":\"995.8925394\",\"y\":\"1002.851099\",\"z\":\"102.2985\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2waab\",\"cv\":false},{\"n\":\"104\",\"x\":\"996.222469\",\"y\":\"1001.315393\",\"z\":\"102.2835\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2xrcx\",\"cv\":false},{\"n\":\"105\",\"x\":\"994.0554379\",\"y\":\"1000.813746\",\"z\":\"102.2635\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz2yo36\",\"cv\":false},{\"n\":\"106\",\"x\":\"991.0006448\",\"y\":\"999.8922726\",\"z\":\"102.3585\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz2zah4\",\"cv\":false},{\"n\":\"107\",\"x\":\"990.1534754\",\"y\":\"998.2547341\",\"z\":\"102.3835\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz30p1z\",\"cv\":false},{\"n\":\"108\",\"x\":\"994.0905433\",\"y\":\"998.9615773\",\"z\":\"102.2535\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz31i9a\",\"cv\":false},{\"n\":\"109\",\"x\":\"997.0545206\",\"y\":\"999.4306572\",\"z\":\"102.3085\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz32ozt\",\"cv\":false},{\"n\":\"110\",\"x\":\"996.7550527\",\"y\":\"997.6611292\",\"z\":\"102.3285\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz33e4n\",\"cv\":false},{\"n\":\"111\",\"x\":\"994.6209394\",\"y\":\"997.3418601\",\"z\":\"102.2835\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz346oz\",\"cv\":false},{\"n\":\"112\",\"x\":\"991.6973087\",\"y\":\"996.5264833\",\"z\":\"102.4135\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz35j36\",\"cv\":true},{\"n\":\"113\",\"x\":\"991.2398306\",\"y\":\"995.1771967\",\"z\":\"102.4185\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz36iob\",\"cv\":false},{\"n\":\"114\",\"x\":\"995.2663711\",\"y\":\"996.3131643\",\"z\":\"102.2785\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz37bfu\",\"cv\":false},{\"n\":\"115\",\"x\":\"996.9140385\",\"y\":\"996.0659383\",\"z\":\"102.3635\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz38hjo\",\"cv\":true},{\"n\":\"116\",\"x\":\"997.4670327\",\"y\":\"994.5608754\",\"z\":\"102.3535\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz39czd\",\"cv\":false},{\"n\":\"117\",\"x\":\"994.9933386\",\"y\":\"993.7603413\",\"z\":\"102.3085\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yvvgz3al14\",\"cv\":false},{\"n\":\"118\",\"x\":\"992.3160477\",\"y\":\"993.600244\",\"z\":\"102.4285\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz3b8xh\",\"cv\":false},{\"n\":\"119\",\"x\":\"992.3683161\",\"y\":\"992.0780431\",\"z\":\"102.4035\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yvvgz3c4da\",\"cv\":false},{\"n\":\"121\",\"x\":\"998.0701791\",\"y\":\"993.2712712\",\"z\":\"102.3785\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywbia3ddpw\",\"cv\":false},{\"n\":\"122\",\"x\":\"998.0730926\",\"y\":\"991.2086959\",\"z\":\"102.3935\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywbia3ee3r\",\"cv\":true},{\"n\":\"123\",\"x\":\"995.5962108\",\"y\":\"991.0218799\",\"z\":\"102.3585\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywbia3fj5w\",\"cv\":false},{\"n\":\"124\",\"x\":\"992.0678127\",\"y\":\"989.7004658\",\"z\":\"102.4135\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywbia3grwx\",\"cv\":true},{\"n\":\"126\",\"x\":\"995.9411124\",\"y\":\"988.7072841\",\"z\":\"102.3585\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywrpo3hmvb\",\"cv\":false},{\"n\":\"127\",\"x\":\"998.5518321\",\"y\":\"990.1054151\",\"z\":\"102.3985\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3idhs\",\"cv\":false},{\"n\":\"128\",\"x\":\"998.9969338\",\"y\":\"987.0387555\",\"z\":\"102.4335\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3jlpq\",\"cv\":false},{\"n\":\"129\",\"x\":\"996.2903282\",\"y\":\"986.5004321\",\"z\":\"102.3785\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywrpo3k1ik\",\"cv\":false},{\"n\":\"130\",\"x\":\"993.9896835\",\"y\":\"985.1717804\",\"z\":\"102.4235\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3ls76\",\"cv\":false},{\"n\":\"131\",\"x\":\"993.7119316\",\"y\":\"984.205691\",\"z\":\"102.4435\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3mgd2\",\"cv\":false},{\"n\":\"132\",\"x\":\"998.3848804\",\"y\":\"992.1647343\",\"z\":\"102.4185\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3n54i\",\"cv\":false},{\"n\":\"133\",\"x\":\"999.2641782\",\"y\":\"986.0193503\",\"z\":\"102.4285\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3ouuv\",\"cv\":false},{\"n\":\"134\",\"x\":\"999.4787415\",\"y\":\"984.0084932\",\"z\":\"102.4535\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3p65k\",\"cv\":false},{\"n\":\"135\",\"x\":\"996.6066253\",\"y\":\"983.3421187\",\"z\":\"102.3935\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywrpo3q55b\",\"cv\":false},{\"n\":\"136\",\"x\":\"993.8903192\",\"y\":\"983.0686149\",\"z\":\"102.4635\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3rey8\",\"cv\":true},{\"n\":\"137\",\"x\":\"994.0510195\",\"y\":\"980.905246\",\"z\":\"102.4635\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3sxup\",\"cv\":false},{\"n\":\"138\",\"x\":\"997.32942\",\"y\":\"982.1992134\",\"z\":\"102.4085\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywrpo3tjv5\",\"cv\":false},{\"n\":\"139\",\"x\":\"999.8523906\",\"y\":\"983.0006409\",\"z\":\"102.4635\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3u5m7\",\"cv\":false},{\"n\":\"140\",\"x\":\"1000.253414\",\"y\":\"982.0017839\",\"z\":\"102.4685\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3v79z\",\"cv\":true},{\"n\":\"141\",\"x\":\"997.578877\",\"y\":\"980.1470868\",\"z\":\"102.4035\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywrpo3wk2z\",\"cv\":false},{\"n\":\"142\",\"x\":\"994.482632\",\"y\":\"979.7377531\",\"z\":\"102.4985\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3xn4d\",\"cv\":false},{\"n\":\"143\",\"x\":\"994.7614822\",\"y\":\"978.6327837\",\"z\":\"102.4885\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo3y84i\",\"cv\":false},{\"n\":\"144\",\"x\":\"997.8564472\",\"y\":\"979.1096869\",\"z\":\"102.4235\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0ywrpo3z4b6\",\"cv\":false},{\"n\":\"145\",\"x\":\"1000.470613\",\"y\":\"980.0055377\",\"z\":\"102.4635\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0ywrpo40wi9\",\"cv\":true},{\"n\":\"148\",\"x\":\"995.0598878\",\"y\":\"977.5368014\",\"z\":\"102.5135\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxd9v41u6a\",\"cv\":false},{\"n\":\"149\",\"x\":\"995.3981973\",\"y\":\"976.4453102\",\"z\":\"102.5085\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxd9v42qwh\",\"cv\":false},{\"n\":\"150\",\"x\":\"997.9125227\",\"y\":\"978.0992594\",\"z\":\"102.4285\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxd9v4397z\",\"cv\":false},{\"n\":\"151\",\"x\":\"1000.819377\",\"y\":\"978.0152639\",\"z\":\"102.4585\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxd9v4442i\",\"cv\":false},{\"n\":\"152\",\"x\":\"1001.20714\",\"y\":\"976.0303773\",\"z\":\"102.4435\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxd9v459p0\",\"cv\":false},{\"n\":\"153\",\"x\":\"998.3332742\",\"y\":\"976.0579444\",\"z\":\"102.4285\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxd9v46hk9\",\"cv\":false},{\"n\":\"154\",\"x\":\"995.5849857\",\"y\":\"974.3775948\",\"z\":\"102.5135\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxd9v475nk\",\"cv\":false},{\"n\":\"155\",\"x\":\"995.9095398\",\"y\":\"972.3003947\",\"z\":\"102.4985\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxd9v48op4\",\"cv\":false},{\"n\":\"156\",\"x\":\"999.0314208\",\"y\":\"973.0173787\",\"z\":\"102.4035\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxd9v49g4l\",\"cv\":false},{\"n\":\"159\",\"x\":\"998.7900476\",\"y\":\"972.0261548\",\"z\":\"102.3985\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4a7mk\",\"cv\":false},{\"n\":\"160\",\"x\":\"995.972892\",\"y\":\"971.2809749\",\"z\":\"102.4835\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxwho4b1mc\",\"cv\":false},{\"n\":\"161\",\"x\":\"996.0826257\",\"y\":\"970.2568633\",\"z\":\"102.4385\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxwho4ctkq\",\"cv\":false},{\"n\":\"162\",\"x\":\"999.2456449\",\"y\":\"971.0098129\",\"z\":\"102.3635\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4d986\",\"cv\":false},{\"n\":\"163\",\"x\":\"1002.154764\",\"y\":\"972.083034\",\"z\":\"102.3085\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yxwho4e6ll\",\"cv\":false},{\"n\":\"164\",\"x\":\"999.1545595\",\"y\":\"969.0115307\",\"z\":\"102.3335\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4fk96\",\"cv\":false},{\"n\":\"165\",\"x\":\"999.0249392\",\"y\":\"968.0148588\",\"z\":\"102.2985\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4gsat\",\"cv\":false},{\"n\":\"166\",\"x\":\"999.5518754\",\"y\":\"965.0028689\",\"z\":\"102.1835\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4h3g7\",\"cv\":false},{\"n\":\"167\",\"x\":\"999.3612536\",\"y\":\"963.0055139\",\"z\":\"102.1135\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4ikej\",\"cv\":false},{\"n\":\"168\",\"x\":\"999.2236967\",\"y\":\"961.007727\",\"z\":\"102.0785\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4jkr1\",\"cv\":false},{\"n\":\"169\",\"x\":\"998.2590688\",\"y\":\"959.0369782\",\"z\":\"101.9735\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4kpgp\",\"cv\":false},{\"n\":\"170\",\"x\":\"998.0012833\",\"y\":\"957.0464771\",\"z\":\"101.8935\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4lk9y\",\"cv\":false},{\"n\":\"171\",\"x\":\"998.3104795\",\"y\":\"955.0317276\",\"z\":\"101.8335\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4mjv7\",\"cv\":false},{\"n\":\"172\",\"x\":\"997.6685601\",\"y\":\"953.0578613\",\"z\":\"101.7435\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yxwho4na43\",\"cv\":false},{\"n\":\"174\",\"x\":\"995.5610828\",\"y\":\"950.1974296\",\"z\":\"101.5685\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yyehd4oha5\",\"cv\":false},{\"n\":\"175\",\"x\":\"994.8016048\",\"y\":\"949.2656262\",\"z\":\"101.4735\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yyehd4pkah\",\"cv\":false},{\"n\":\"176\",\"x\":\"993.9055192\",\"y\":\"947.3515688\",\"z\":\"101.3735\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yyehd4qsaq\",\"cv\":false},{\"n\":\"177\",\"x\":\"995.6315258\",\"y\":\"940.159241\",\"z\":\"100.8285\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yyehd4rvwd\",\"cv\":true},{\"n\":\"178\",\"x\":\"997.8066069\",\"y\":\"944.0429716\",\"z\":\"101.0385\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yyehd4s3j7\",\"cv\":false},{\"n\":\"179\",\"x\":\"1000.099889\",\"y\":\"949.0000978\",\"z\":\"101.2085\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yyehd4ts3g\",\"cv\":false},{\"n\":\"180\",\"x\":\"1001.34474\",\"y\":\"947.0170624\",\"z\":\"100.8835\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yyehd4u478\",\"cv\":false},{\"n\":\"181\",\"x\":\"1000.512846\",\"y\":\"944.0023484\",\"z\":\"100.7085\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0yyehd4vmgt\",\"cv\":false},{\"n\":\"182\",\"x\":\"998.2575303\",\"y\":\"940.025307\",\"z\":\"100.5435\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0yyehd4wsga\",\"cv\":false},{\"n\":\"184\",\"x\":\"998.7210922\",\"y\":\"1001.537659\",\"z\":\"102.1085\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yyvzr4xr08\",\"cv\":true},{\"n\":\"185\",\"x\":\"997.4040366\",\"y\":\"996.9568152\",\"z\":\"101.5385\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yyvzr4yk4i\",\"cv\":false},{\"n\":\"187\",\"x\":\"1007.610535\",\"y\":\"997.5342828\",\"z\":\"101.4985\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx4zi4x\",\"cv\":true},{\"n\":\"188\",\"x\":\"1008.999257\",\"y\":\"999.8843313\",\"z\":\"100.4335\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx50fi2\",\"cv\":true},{\"n\":\"189\",\"x\":\"1009.613805\",\"y\":\"997.247774\",\"z\":\"100.4085\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx51b9x\",\"cv\":false},{\"n\":\"190\",\"x\":\"1012.909863\",\"y\":\"999.0619622\",\"z\":\"100.1141\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx52smu\",\"cv\":false},{\"n\":\"191\",\"x\":\"1012.508817\",\"y\":\"996.6722455\",\"z\":\"100.0941\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx53d9m\",\"cv\":false},{\"n\":\"192\",\"x\":\"1011.342466\",\"y\":\"996.8656454\",\"z\":\"100.3334\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx54979\",\"cv\":false},{\"n\":\"193\",\"x\":\"1011.970439\",\"y\":\"999.1582215\",\"z\":\"100.4035\",\"t\":\"pmww09pw45hi5b\",\"id\":\"pmx0yz8nx5576d\",\"cv\":false},{\"n\":\"194\",\"x\":\"1013.884198\",\"y\":\"998.8865623\",\"z\":\"100.249\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yz8nx56cbr\",\"cv\":false},{\"n\":\"195\",\"x\":\"1014.879484\",\"y\":\"1001.147743\",\"z\":\"100.2727\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yz8nx57oyl\",\"cv\":false},{\"n\":\"197\",\"x\":\"1014.69595\",\"y\":\"999.1747229\",\"z\":\"102.5962\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yzmn0587v8\",\"cv\":false},{\"n\":\"198\",\"x\":\"1017.58661\",\"y\":\"998.3598521\",\"z\":\"103.2617\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yzmn05909d\",\"cv\":true},{\"n\":\"199\",\"x\":\"1015.632542\",\"y\":\"998.5420908\",\"z\":\"102.848\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yzmn05a6et\",\"cv\":false},{\"n\":\"200\",\"x\":\"1015.200646\",\"y\":\"996.07034\",\"z\":\"102.833\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yzmn05bjck\",\"cv\":true},{\"n\":\"201\",\"x\":\"1017.110543\",\"y\":\"995.6172782\",\"z\":\"103.2617\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0yzmn05c1sp\",\"cv\":false},{\"n\":\"203\",\"x\":\"1018.521562\",\"y\":\"997.8650797\",\"z\":\"103.4786\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z0kqx5d692\",\"cv\":false},{\"n\":\"204\",\"x\":\"1018.041114\",\"y\":\"995.2963444\",\"z\":\"103.4736\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z0kqx5esrp\",\"cv\":false},{\"n\":\"205\",\"x\":\"1019.445685\",\"y\":\"997.349621\",\"z\":\"103.6954\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z0kqx5fv2o\",\"cv\":false},{\"n\":\"207\",\"x\":\"1019.360841\",\"y\":\"996.787987\",\"z\":\"103.7804\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z0kqx5gtkz\",\"cv\":false},{\"n\":\"208\",\"x\":\"1020.215632\",\"y\":\"996.0042255\",\"z\":\"103.9473\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z0kqx5hbsd\",\"cv\":false},{\"n\":\"231\",\"x\":\"1038.353161\",\"y\":\"984.2591288\",\"z\":\"103.316\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5jimy\",\"cv\":true},{\"n\":\"232\",\"x\":\"1025.715821\",\"y\":\"985.160465\",\"z\":\"103.326\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5kxof\",\"cv\":true},{\"n\":\"233\",\"x\":\"1028.709981\",\"y\":\"984.5859782\",\"z\":\"103.291\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5lnih\",\"cv\":true},{\"n\":\"234\",\"x\":\"1024.071104\",\"y\":\"980.1354872\",\"z\":\"103.321\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5mboz\",\"cv\":true},{\"n\":\"235\",\"x\":\"1026.835631\",\"y\":\"979.4265376\",\"z\":\"103.311\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z20fh5n2gj\",\"cv\":false},{\"n\":\"236\",\"x\":\"1031.414591\",\"y\":\"979.2980504\",\"z\":\"103.281\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5ocis\",\"cv\":true},{\"n\":\"237\",\"x\":\"1023.873303\",\"y\":\"978.3933923\",\"z\":\"103.286\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5pfso\",\"cv\":false},{\"n\":\"238\",\"x\":\"1026.995887\",\"y\":\"977.8729137\",\"z\":\"103.326\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z20fh5qo8y\",\"cv\":false},{\"n\":\"239\",\"x\":\"1031.09801\",\"y\":\"977.306664\",\"z\":\"103.286\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5rg7p\",\"cv\":false},{\"n\":\"240\",\"x\":\"1030.440455\",\"y\":\"973.3460845\",\"z\":\"103.301\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5scmj\",\"cv\":false},{\"n\":\"241\",\"x\":\"1025.984206\",\"y\":\"973.7346745\",\"z\":\"103.331\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z20fh5tn7r\",\"cv\":false},{\"n\":\"242\",\"x\":\"1023.103005\",\"y\":\"974.6472258\",\"z\":\"103.316\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z20fh5u8oa\",\"cv\":false},{\"n\":\"244\",\"x\":\"1022.57765\",\"y\":\"971.1810126\",\"z\":\"103.296\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z2z625voml\",\"cv\":true},{\"n\":\"245\",\"x\":\"1025.671514\",\"y\":\"970.5324211\",\"z\":\"103.346\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z2z625wfwp\",\"cv\":false},{\"n\":\"246\",\"x\":\"1029.745916\",\"y\":\"969.3984331\",\"z\":\"103.306\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z2z625x9wz\",\"cv\":true},{\"n\":\"247\",\"x\":\"1028.953605\",\"y\":\"965.4677474\",\"z\":\"103.291\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z2z625yzag\",\"cv\":false},{\"n\":\"248\",\"x\":\"1025.276216\",\"y\":\"965.3240357\",\"z\":\"103.6298\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z2z625zpz9\",\"cv\":true},{\"n\":\"249\",\"x\":\"1019.850411\",\"y\":\"963.4194837\",\"z\":\"103.316\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z2z62601eq\",\"cv\":false},{\"n\":\"251\",\"x\":\"1025.388182\",\"y\":\"962.1409261\",\"z\":\"103.321\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z3qo161r10\",\"cv\":false},{\"n\":\"252\",\"x\":\"1028.285243\",\"y\":\"961.5224479\",\"z\":\"103.321\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo162vfp\",\"cv\":false},{\"n\":\"253\",\"x\":\"1020.112451\",\"y\":\"959.8854072\",\"z\":\"103.311\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo163pz1\",\"cv\":true},{\"n\":\"254\",\"x\":\"1023.133822\",\"y\":\"957.6008037\",\"z\":\"103.316\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z3qo1641ef\",\"cv\":false},{\"n\":\"255\",\"x\":\"1027.028292\",\"y\":\"956.6575197\",\"z\":\"103.326\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo1655dg\",\"cv\":true},{\"n\":\"256\",\"x\":\"1029.295396\",\"y\":\"972.5050687\",\"z\":\"103.276\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo1666i1\",\"cv\":false},{\"n\":\"257\",\"x\":\"1022.709431\",\"y\":\"954.5902865\",\"z\":\"103.341\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z3qo167ps6\",\"cv\":false},{\"n\":\"258\",\"x\":\"1020.37157\",\"y\":\"955.4063944\",\"z\":\"103.296\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo168rdc\",\"cv\":false},{\"n\":\"259\",\"x\":\"1024.063619\",\"y\":\"950.103293\",\"z\":\"103.281\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo169ti6\",\"cv\":false},{\"n\":\"260\",\"x\":\"1020.868104\",\"y\":\"950.9767067\",\"z\":\"103.301\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z3qo16a42x\",\"cv\":false},{\"n\":\"261\",\"x\":\"1018.808917\",\"y\":\"951.7231458\",\"z\":\"103.271\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo16b4x4\",\"cv\":false},{\"n\":\"262\",\"x\":\"1018.194067\",\"y\":\"948.7424518\",\"z\":\"103.236\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo16cqqf\",\"cv\":true},{\"n\":\"263\",\"x\":\"1021.817048\",\"y\":\"947.5657953\",\"z\":\"103.286\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z3qo16dyah\",\"cv\":false},{\"n\":\"264\",\"x\":\"1023.394439\",\"y\":\"947.1788121\",\"z\":\"103.296\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo16eg2d\",\"cv\":true},{\"n\":\"265\",\"x\":\"1021.941093\",\"y\":\"944.437261\",\"z\":\"103.191\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo16frzr\",\"cv\":false},{\"n\":\"266\",\"x\":\"1020.4457\",\"y\":\"942.756997\",\"z\":\"103.251\",\"t\":\"pmwvz7nxth0en\",\"id\":\"pmx0z3qo16g75q\",\"cv\":false},{\"n\":\"267\",\"x\":\"1021.872025\",\"y\":\"940.3463695\",\"z\":\"103.241\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z3qo16h8xn\",\"cv\":true},{\"n\":\"270\",\"x\":\"1016.472738\",\"y\":\"941.6733858\",\"z\":\"103.1455\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6i7o4\",\"cv\":false},{\"n\":\"271\",\"x\":\"1017.182609\",\"y\":\"942.8819784\",\"z\":\"103.1605\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z4csd6jbp5\",\"cv\":true},{\"n\":\"272\",\"x\":\"1012.443346\",\"y\":\"941.2528373\",\"z\":\"103.0855\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6ks0h\",\"cv\":false},{\"n\":\"273\",\"x\":\"1012.882552\",\"y\":\"943.5835321\",\"z\":\"103.1055\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z4csd6ldev\",\"cv\":false},{\"n\":\"274\",\"x\":\"1012.98943\",\"y\":\"945.7176232\",\"z\":\"103.1055\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6mjao\",\"cv\":false},{\"n\":\"275\",\"x\":\"1009.443072\",\"y\":\"945.6883241\",\"z\":\"103.1005\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6ntgv\",\"cv\":true},{\"n\":\"276\",\"x\":\"1009.627704\",\"y\":\"943.1436462\",\"z\":\"103.0955\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z4csd6oejw\",\"cv\":true},{\"n\":\"277\",\"x\":\"1009.475566\",\"y\":\"940.5624527\",\"z\":\"103.1105\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6pkio\",\"cv\":true},{\"n\":\"278\",\"x\":\"1004.493792\",\"y\":\"940.1359197\",\"z\":\"103.1355\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6qgzp\",\"cv\":false},{\"n\":\"279\",\"x\":\"1005.514348\",\"y\":\"942.6904245\",\"z\":\"103.1705\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z4csd6rfn6\",\"cv\":false},{\"n\":\"280\",\"x\":\"1007.097983\",\"y\":\"945.2397083\",\"z\":\"103.1155\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd6sgx3\",\"cv\":false},{\"n\":\"281\",\"x\":\"1006.174809\",\"y\":\"946.1008491\",\"z\":\"101\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd6tulc\",\"cv\":true},{\"n\":\"282\",\"x\":\"1006.097224\",\"y\":\"946.2360917\",\"z\":\"101\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd6uxaz\",\"cv\":false},{\"n\":\"283\",\"x\":\"1001.636804\",\"y\":\"948.4539901\",\"z\":\"101\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd6vs6y\",\"cv\":true},{\"n\":\"284\",\"x\":\"1004.679725\",\"y\":\"959.552946\",\"z\":\"102\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd6w6ot\",\"cv\":true},{\"n\":\"285\",\"x\":\"1005.949688\",\"y\":\"968.8954363\",\"z\":\"101\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd6xeur\",\"cv\":false},{\"n\":\"286\",\"x\":\"1008.841504\",\"y\":\"968.6358734\",\"z\":\"102\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd6yo66\",\"cv\":false},{\"n\":\"287\",\"x\":\"1008.660611\",\"y\":\"966.4786256\",\"z\":\"102\",\"t\":\"pmwvz842yjo6z\",\"id\":\"pmx0z4csd6zj44\",\"cv\":false},{\"n\":\"288\",\"x\":\"1001.651714\",\"y\":\"948.4606315\",\"z\":\"102.3692\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd70xi2\",\"cv\":false},{\"n\":\"289\",\"x\":\"1004.530814\",\"y\":\"960.7803717\",\"z\":\"103.3792\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd71y0c\",\"cv\":false},{\"n\":\"290\",\"x\":\"1005.549868\",\"y\":\"970.1260944\",\"z\":\"103.5042\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd72nk3\",\"cv\":true},{\"n\":\"291\",\"x\":\"1005.451712\",\"y\":\"974.2220945\",\"z\":\"101.0148\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd731vq\",\"cv\":true},{\"n\":\"292\",\"x\":\"1005.841418\",\"y\":\"975.222097\",\"z\":\"100.9778\",\"t\":\"pmwvzhent2ryni\",\"id\":\"pmx0z4csd74fgs\",\"cv\":false},{\"n\":\"293\",\"x\":\"1006.729743\",\"y\":\"981.2207612\",\"z\":\"101.004\",\"t\":\"pmx0z50er7g23w\",\"id\":\"pmx0z4csd75956\",\"cv\":false},{\"n\":\"294\",\"x\":\"1007.332497\",\"y\":\"983.1650204\",\"z\":\"100.9708\",\"t\":\"pmx0z50er7g23w\",\"id\":\"pmx0z4csd767wt\",\"cv\":false},{\"n\":\"295\",\"x\":\"1004.388093\",\"y\":\"979.9074888\",\"z\":\"103.4542\",\"t\":\"pmx0z50er7g23w\",\"id\":\"pmx0z4csd77jbk\",\"cv\":false},{\"n\":\"296\",\"x\":\"1001.252337\",\"y\":\"985.4990189\",\"z\":\"101.1377\",\"t\":\"D\",\"id\":\"pmx0z4csd78qbv\",\"cv\":false},{\"n\":\"297\",\"x\":\"1000.993109\",\"y\":\"987.5648583\",\"z\":\"101.1424\",\"t\":\"T\",\"id\":\"pmx0z4csd79tkb\",\"cv\":false},{\"n\":\"298\",\"x\":\"1001.948274\",\"y\":\"940.1811087\",\"z\":\"101.5692\",\"t\":\"D\",\"id\":\"pmx0z4csd7a8e4\",\"cv\":false},{\"n\":\"299\",\"x\":\"1002.197457\",\"y\":\"942.9418285\",\"z\":\"101.6342\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z4csd7bzwn\",\"cv\":true},{\"n\":\"301\",\"x\":\"1002.225149\",\"y\":\"946.5227383\",\"z\":\"102.1042\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd7dalk\",\"cv\":true},{\"n\":\"302\",\"x\":\"999.0186825\",\"y\":\"942.5100545\",\"z\":\"102.0842\",\"t\":\"pmwvz8w98lmje\",\"id\":\"pmx0z4csd7eerh\",\"cv\":false},{\"n\":\"303\",\"x\":\"1001.289565\",\"y\":\"947.4549201\",\"z\":\"102.4942\",\"t\":\"pmwvz88lfkz5b\",\"id\":\"pmx0z4csd7f14j\",\"cv\":false},{\"n\":\"304\",\"x\":\"1014.465814\",\"y\":\"998.8230193\",\"z\":\"103.8452\",\"t\":\"D\",\"id\":\"pmxh9pwsn00vo\",\"cv\":false},{\"n\":\"305\",\"x\":\"1015.824359\",\"y\":\"998.4641846\",\"z\":\"103.8452\",\"t\":\"D\",\"id\":\"pmxh9pwsn18y1\",\"cv\":false},{\"n\":\"306\",\"x\":\"1017.632578\",\"y\":\"998.1081648\",\"z\":\"103.8392\",\"t\":\"D\",\"id\":\"pmxh9pwsn2ptc\",\"cv\":false},{\"n\":\"307\",\"x\":\"1020.93079\",\"y\":\"994.0184091\",\"z\":\"103.8302\",\"t\":\"D\",\"id\":\"pmxh9pwsn3ddq\",\"cv\":false},{\"n\":\"308\",\"x\":\"1021.318424\",\"y\":\"992.6685531\",\"z\":\"103.8302\",\"t\":\"D\",\"id\":\"pmxh9pwsn45az\",\"cv\":false},{\"n\":\"309\",\"x\":\"1022.480452\",\"y\":\"991.6487776\",\"z\":\"103.8332\",\"t\":\"D\",\"id\":\"pmxh9pwsn5005\",\"cv\":false},{\"n\":\"310\",\"x\":\"1024.007764\",\"y\":\"991.1832256\",\"z\":\"103.8362\",\"t\":\"D\",\"id\":\"pmxh9pwsn6seg\",\"cv\":false},{\"n\":\"311\",\"x\":\"1024.834651\",\"y\":\"990.5556179\",\"z\":\"103.8302\",\"t\":\"D\",\"id\":\"pmxh9pwsn7k87\",\"cv\":true},{\"n\":\"312\",\"x\":\"1024.934944\",\"y\":\"988.6743925\",\"z\":\"103.8262\",\"t\":\"D\",\"id\":\"pmxh9pwsn871b\",\"cv\":false},{\"n\":\"313\",\"x\":\"1023.117932\",\"y\":\"989.2969295\",\"z\":\"103.8292\",\"t\":\"D\",\"id\":\"pmxh9pwsn9l7q\",\"cv\":false},{\"n\":\"314\",\"x\":\"1020.825054\",\"y\":\"989.6734636\",\"z\":\"103.8442\",\"t\":\"D\",\"id\":\"pmxh9pwsnaf4c\",\"cv\":false},{\"n\":\"315\",\"x\":\"1019.482139\",\"y\":\"990.8025551\",\"z\":\"103.8362\",\"t\":\"D\",\"id\":\"pmxh9pwsnbnbj\",\"cv\":false},{\"n\":\"316\",\"x\":\"1018.636359\",\"y\":\"992.7421119\",\"z\":\"103.8352\",\"t\":\"D\",\"id\":\"pmxh9pwsncam1\",\"cv\":false},{\"n\":\"317\",\"x\":\"1019.044779\",\"y\":\"994.2891066\",\"z\":\"103.8372\",\"t\":\"D\",\"id\":\"pmxh9pwsndy9k\",\"cv\":false}]","lines":"[]","types":"[{\"id\":\"K\",\"name\":\"Kontrol\",\"color\":\"#dd3333\",\"shape\":\"triangle\",\"sz\":0.3,\"pre\":\"BM, KKH, TK\",\"connect\":true,\"closed\":true,\"ctl\":true},{\"id\":\"D\",\"name\":\"Detail\",\"color\":\"#0b5cab\",\"shape\":\"ring\",\"sz\":0.3,\"pre\":\"\",\"connect\":false,\"closed\":false,\"ctl\":false},{\"id\":\"T\",\"name\":\"Pohon\",\"color\":\"#1f9d3a\",\"shape\":\"tree\",\"sz\":0.3,\"pre\":\"Pohon\",\"connect\":false,\"closed\":false,\"ctl\":false},{\"id\":\"pmwvz7nxth0en\",\"name\":\"Jalan BSO\",\"color\":\"#e08a00\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":false,\"closed\":false,\"ctl\":false,\"order\":\"data\"},{\"id\":\"pmwvz7xsmi9ot\",\"name\":\"Lab\",\"color\":\"#8e44ad\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":true,\"closed\":false,\"ctl\":false,\"order\":\"manual\",\"rev\":false,\"seq\":[\"pmx0ytndk1fy48\",\"pmx0yrtf38okt\",\"pmx0yrtf371xb\",\"pmx0yrtf36cu6\",\"pmx0ysxgfwmyv\",\"pmx0ysxgfntpw\",\"pmx0ysxgfoal2\",\"pmx0ysxgfpn5c\",\"pmx0ysxgfq0rt\",\"pmx0ysxgfrgr3\",\"pmx0ysxgfxmcu\",\"pmx0ysxgfyo7n\"]},{\"id\":\"pmwvz842yjo6z\",\"name\":\"Gudang\",\"color\":\"#5384d4\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":true,\"closed\":false,\"ctl\":false},{\"id\":\"pmwvz88lfkz5b\",\"name\":\"Jalan\",\"color\":\"#5e3c00\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":true,\"closed\":false,\"ctl\":false,\"order\":\"dekat\",\"rev\":false},{\"id\":\"pmwvz8w98lmje\",\"name\":\"Spot Height\",\"color\":\"#ffff00\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":false,\"closed\":false,\"ctl\":false},{\"id\":\"pmwvz9nzomqxj\",\"name\":\"Gazebo Utara\",\"color\":\"#ff8769\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":false,\"closed\":false,\"ctl\":false},{\"id\":\"pmwvza25gn1sn\",\"name\":\"Gazebo Selatan\",\"color\":\"#d42884\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":true,\"closed\":true,\"ctl\":false},{\"id\":\"pmwvzamuvo59t\",\"name\":\"BSO\",\"color\":\"#7b00ff\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":true,\"closed\":false,\"ctl\":false},{\"id\":\"pmwvzhent2ryni\",\"name\":\"Taman\",\"color\":\"#0e7a00\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":true,\"closed\":false,\"ctl\":false},{\"id\":\"pmww09pw45hi5b\",\"name\":\"Tangga\",\"color\":\"#00ffff\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":false,\"closed\":false,\"ctl\":false},{\"id\":\"pmx0z50er7g23w\",\"name\":\"Kolam\",\"color\":\"#00897b\",\"shape\":\"filled\",\"sz\":0.3,\"pre\":\"\",\"connect\":false,\"closed\":false,\"ctl\":false}]","step":5,"sc":"250","boost":false,"cont":true,"ci":"0.125","cx":"8","ccol":"#ffbd94","csm":true,"cmax":"1000","zlab":false,"t":1797351952018}</script><script id="app">
+const CL=window["cl"+"aude"];
+const DEF=[["BM 1",1000,1000],["BM 2",1019.759515,996.9963474],["BM 3",1031.419452,983.2980474],["BM 4",1018.442863,941.328994],["BM 5",994.0073656,939.2105542],["BSO ST",1043.033885,987.6414268],["Lab Baru ST",1024.078526,980.6616084],["Gudang UT",1021.56946,976.4440227],["Gudang ST",1020.109621,969.294915],["Pohon depan BSO ST",1035.911022,985.4948177],["Pohon berbatu",1031.543972,976.299155],["Pohon depan DTK",1030.159614,970.3592372],["Pohon 1 dkt gudang",1019.692738,967.0966835],["Pohon 2",1019.268356,958.0720514],["Pohon 3",1018.541995,955.0992691],["Pohon 4",1018.010176,952.053987],["Pohon 5",1017.274971,949.1083755],["Mushola UB",1020.012159,948.1004103]];
+const PW=1089,PH=793,FL=50,FR=869,FT=50,FB=743,NC=16,NR=13,SP=50,KEY="kkh_v3";
+const STEPS=["1 Layout","2 Grid bantu","3 Plot titik","4 Final","5 Sambung"];
+const $=id=>document.getElementById(id);
+const num=s=>{s=String(s).trim();if(!s)return NaN;if(s.includes(",")&&!s.includes("."))s=s.replace(",",".");return Number(s)};
+const fmt=v=>v.toFixed(1).replace(".",",");
+const f6=v=>v.toFixed(3).replace(".",",");
+const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const DEFT=()=>[
+ {id:"K",name:"Kontrol",color:"#dd3333",shape:"ring",sz:1.1,pre:"BM, KKH, TK",connect:true,closed:true,ctl:true},
+ {id:"D",name:"Detail",color:"#0b5cab",shape:"ring",sz:0.85,pre:"",connect:false,closed:false,ctl:false},
+ {id:"T",name:"Pohon",color:"#1f9d3a",shape:"tree",sz:1,pre:"Pohon",connect:false,closed:false,ctl:false}];
+let types=DEFT();
+const dfl=()=>types.find(t=>!t.pre&&!t.ctl)||types[types.length-1]||types[0];
+const tf=id=>types.find(t=>t.id===id)||dfl();
+function matchType(n){n=String(n||"").trim();for(const t of types)for(const q of String(t.pre||"").split(",")){const w=q.trim();if(w&&new RegExp("^"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(n))return t}return null}
+const detType=n=>(matchType(n)||dfl()).id;
+const defRows=()=>DEF.map(d=>({n:d[0],x:String(d[1]),y:String(d[2]),z:"",t:detType(d[0])}));
+let step=1,rows=[],lines=[],cur=null,lastPos=[],docRef=null,lastP=null,tm=null;
+let uc=0;const uid=()=>"p"+Date.now().toString(36)+(uc++).toString(36)+Math.random().toString(36).slice(2,5);
+const ensureIds=()=>rows.forEach(r=>{if(!r.id)r.id=uid();if(!r.t)r.t=r.k?"K":detType(r.n);if("k"in r)delete r.k});
+const snap=()=>JSON.stringify({r:rows,l:lines,t:types});
+let hcur="",undoS=[],redoS=[],ht=null;
+function hui(){$("undo").disabled=!undoS.length;$("redo").disabled=!redoS.length}
+function hcommit(){clearTimeout(ht);ht=null;const q=snap();if(q!==hcur){undoS.push(hcur);if(undoS.length>100)undoS.shift();redoS=[];hcur=q;hui()}}
+const hsched=()=>{clearTimeout(ht);ht=setTimeout(hcommit,500)};
+function hrestore(q){hcur=q;const o=JSON.parse(q);rows=o.r;lines=o.l;if(o.t)types=o.t;cur=null;renderTypes();renderList();renderLines();uiLine();draw();save()}
+function undo(){hcommit();if(!undoS.length)return;redoS.push(hcur);hrestore(undoS.pop());hui()}
+function redo(){hcommit();if(!redoS.length)return;undoS.push(hcur);hrestore(redoS.pop());hui()}
+function hreset(){ensureIds();hcur=snap();undoS=[];redoS=[];clearTimeout(ht);hui()}
+
+// ---------- simpan otomatis (akun + perangkat) ----------
+const sv=t=>{$("sv").textContent=t};
+function localP(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){return null}}
+function applyP(p){
+  try{const r=JSON.parse(p.rows);if(Array.isArray(r))rows=r}catch(e){}
+  types=DEFT();try{const t=JSON.parse(p.types||"null");if(Array.isArray(t)&&t.length)types=t}catch(e){}
+  try{const l=JSON.parse(p.lines||"[]");lines=Array.isArray(l)?l:[]}catch(e){lines=[]}
+  step=p.step||1;if(p.sc)$("sc").value=p.sc;$("boost").checked=!!p.boost;
+  $("cont").checked=!!p.cont;if(p.ci!=null)$("ci").value=p.ci;if(p.cx!=null)$("cx").value=p.cx;if(p.ccol)$("ccol").value=p.ccol;$("csm").checked=p.csm!==false;$("cmax").value=p.cmax||"";$("zlab").checked=!!p.zlab;
+}
+const curP=()=>({rows:JSON.stringify(rows),lines:JSON.stringify(lines),types:JSON.stringify(types),step,sc:$("sc").value,boost:$("boost").checked,cont:$("cont").checked,ci:$("ci").value,cx:$("cx").value,ccol:$("ccol").value,csm:$("csm").checked,cmax:$("cmax").value,zlab:$("zlab").checked,t:Date.now()});
+function save(){
+  lastP=curP();
+  try{localStorage.setItem(KEY,JSON.stringify(lastP))}catch(e){}
+  sv("Menyimpan...");clearTimeout(tm);tm=setTimeout(flush,600);
+}
+async function flush(){
+  clearTimeout(tm);
+  if(!docRef||!lastP){sv("Tersimpan di perangkat");return}
+  try{await docRef.set(lastP);sv("Tersimpan ✓ (semua perangkat/akun)")}catch(e){sv("Tersimpan di perangkat")}
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
+window.addEventListener("pagehide",flush);
+const chg=()=>{draw();save();hsched();fillSel()};
+
+const _l=localP(),_i=window.__INIT||null,_fl=(_i&&_i.t)||0;const p0=(_l&&_i)?((_i.t||0)>(_l.t||0)?_i:_l):(_l||_i);if(p0&&p0.rows)applyP(p0);else rows=defRows();
+if(!Array.isArray(rows))rows=defRows();
+(async()=>{
+  if(!CL||!CL.use)return;
+  try{
+    const db=await CL.use("db");
+    if(!db)return;
+    docRef=db.doc("shared/project");
+    const snap=await docRef.get(),r=snap.exists?snap.data():null,l=localP();
+    if(r&&r.rows&&(r.t||0)>_fl&&(!l||(r.t||0)>(l.t||0))){applyP(r);try{localStorage.setItem(KEY,JSON.stringify(r))}catch(e){}renderList();syncUI();draw()}
+    else if(l&&(l.t||0)>=_fl){lastP=l;flush()}else sv("Tersimpan di perangkat");
+    if(r||l)sv("Tersimpan ✓ (semua perangkat/akun)");
+  }catch(e){}
+})();
+
+// ---------- gambar ----------
+const sb=$("steps");
+STEPS.forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{step=i+1;chg()};sb.appendChild(b)});
+$("sc").onchange=chg;$("boost").onchange=chg;
+function syncUI(){renderTypes();renderLines();uiLine();hreset()}
+
+function orderPts(t,pp){
+  let a=pp.slice();const m=t.order||"data";
+  if(m==="nama")a.sort((u,v)=>String(u.n).localeCompare(String(v.n),undefined,{numeric:true,sensitivity:"base"}));
+  else if(m==="x")a.sort((u,v)=>u.x-v.x);
+  else if(m==="y")a.sort((u,v)=>u.y-v.y);
+  else if(m==="dekat"&&a.length>2){const o=[a.shift()];while(a.length){const l=o[o.length-1];let bi=0,bd=Infinity;a.forEach((q,i)=>{const d=Math.hypot(q.x-l.x,q.y-l.y);if(d<bd){bd=d;bi=i}});o.push(a.splice(bi,1)[0])}a=o}
+  else if(m==="manual"){const pos=new Map((t.seq||[]).map((id,i)=>[id,i]));a.sort((u,v)=>(pos.has(u.id)?pos.get(u.id):1e9)-(pos.has(v.id)?pos.get(v.id):1e9))}
+  if(t.rev)a.reverse();
+  return a;
+}
+function manualList(t){
+  const pos=new Map((t.seq||[]).map((id,i)=>[id,i]));
+  return rows.filter(r=>tf(r.t).id===t.id).map((r,i)=>[r,i]).sort((a,b)=>(pos.has(a[0].id)?pos.get(a[0].id):1e9+a[1])-(pos.has(b[0].id)?pos.get(b[0].id):1e9+b[1])).map(x=>x[0]);
+}
+const fz=v=>String(+(+v).toFixed(3)).replace(".",",");
+const readCO=()=>({on:$("cont").checked,iv:num($("ci").value)>0?num($("ci").value):1,ix:Math.max(1,Math.round(num($("cx").value))||5),col:$("ccol").value||"#a0522d",sm:$("csm").checked,mx:num($("cmax").value),zl:$("zlab").checked});
+function prune(){
+  const ids=new Set(rows.map(r=>r.id));let ch=false;
+  lines.forEach(l=>{const n=l.pts.filter(i=>ids.has(i));if(n.length!==l.pts.length){l.pts=n;ch=true}});
+  const k=lines.filter(l=>l.pts.length>=2);if(k.length!==lines.length){lines=k;ch=true}
+  if(cur)cur.pts=cur.pts.filter(i=>ids.has(i));
+  if(ch)renderLines();
+}
+function delaunay(Z){
+  const n=Z.length;if(n<3)return[];let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;
+  Z.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)});
+  const d=Math.max(x1-x0,y1-y0)||1,mx=(x0+x1)/2,my=(y0+y1)/2;
+  const P=Z.map(p=>({x:p.x-mx,y:p.y-my})).concat([{x:-60*d,y:-40*d},{x:60*d,y:-40*d},{x:0,y:80*d}]);
+  const inC=(t,p)=>{const A=P[t[0]],B=P[t[1]],C=P[t[2]],ax=A.x-p.x,ay=A.y-p.y,bx=B.x-p.x,by=B.y-p.y,cx=C.x-p.x,cy=C.y-p.y;
+    return (ax*ax+ay*ay)*(bx*cy-cx*by)-(bx*bx+by*by)*(ax*cy-cx*ay)+(cx*cx+cy*cy)*(ax*by-bx*ay)>1e-9};
+  let T=[[n,n+1,n+2]];
+  for(let i=0;i<n;i++){const bad=[],keep=[];for(const t of T)(inC(t,P[i])?bad:keep).push(t);
+    const E=new Map();for(const t of bad)for(let e=0;e<3;e++){const a=t[e],b=t[(e+1)%3],k=a<b?a+"_"+b:b+"_"+a;E.set(k,E.has(k)?null:[a,b])}
+    T=keep;for(const v of E.values())if(v){const A=P[v[0]],B=P[v[1]],q=P[i];if(Math.abs((B.x-A.x)*(q.y-A.y)-(B.y-A.y)*(q.x-A.x))>1e-12)T.push([v[0],v[1],i])}}
+  return T.filter(t=>t.every(i=>i<n));
+}
+function delaunayOld(Z){
+  const n=Z.length;let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;
+  Z.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)});
+  const d=Math.max(x1-x0,y1-y0)||1,mx=(x0+x1)/2,my=(y0+y1)/2;
+  const P=Z.concat([{x:mx-30*d,y:my-d},{x:mx,y:my+30*d},{x:mx+30*d,y:my-d}]);
+  const cc=(a,b,c)=>{const A=P[a],B=P[b],C=P[c],dd=2*(A.x*(B.y-C.y)+B.x*(C.y-A.y)+C.x*(A.y-B.y));if(Math.abs(dd)<1e-12)return null;
+    const a2=A.x*A.x+A.y*A.y,b2=B.x*B.x+B.y*B.y,c2=C.x*C.x+C.y*C.y,ux=(a2*(B.y-C.y)+b2*(C.y-A.y)+c2*(A.y-B.y))/dd,uy=(a2*(C.x-B.x)+b2*(A.x-C.x)+c2*(B.x-A.x))/dd;
+    return{x:ux,y:uy,r2:(A.x-ux)*(A.x-ux)+(A.y-uy)*(A.y-uy)}};
+  let T=[{v:[n,n+1,n+2],c:cc(n,n+1,n+2)}];
+  for(let i=0;i<n;i++){
+    const bad=[],keep=[];
+    for(const t of T){const c=t.c;if(c&&(P[i].x-c.x)*(P[i].x-c.x)+(P[i].y-c.y)*(P[i].y-c.y)<=c.r2*(1+1e-12))bad.push(t);else keep.push(t)}
+    const E=new Map();
+    for(const t of bad)for(let e=0;e<3;e++){const a=t.v[e],b=t.v[(e+1)%3],k=a<b?a+"_"+b:b+"_"+a;E.set(k,E.has(k)?null:[a,b])}
+    T=keep;
+    for(const v of E.values())if(v)T.push({v:[v[0],v[1],i],c:cc(v[0],v[1],i)});
+  }
+  return T.filter(t=>t.v.every(i=>i<n)).map(t=>t.v);
+}
+function levelChains(T,Z,lv){
+  const pts=new Map(),nb=new Map();
+  const ep=(a,b)=>{const k=a<b?a+"_"+b:b+"_"+a;if(!pts.has(k)){const A=Z[a],B=Z[b],t=(lv-A.z)/(B.z-A.z);pts.set(k,{x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t})}return k};
+  const link=(a,b)=>{if(!nb.has(a))nb.set(a,[]);nb.get(a).push(b)};
+  for(const t of T){const c=[];for(let e=0;e<3;e++){const a=t[e],b=t[(e+1)%3];if((Z[a].z<lv)!==(Z[b].z<lv))c.push(ep(a,b))}
+    if(c.length===2&&c[0]!==c[1]){link(c[0],c[1]);link(c[1],c[0])}}
+  const used=new Set(),ek=(a,b)=>a<b?a+"|"+b:b+"|"+a,res=[];
+  const walk=st=>{const ch=[st];let c=st;for(;;){const nx=(nb.get(c)||[]).find(k=>!used.has(ek(c,k)));if(nx===undefined)break;used.add(ek(c,nx));ch.push(nx);c=nx;if(c===st)break}return ch};
+  for(const[k,v]of nb)if(v.length===1)res.push(walk(k));
+  for(const[k,v]of nb)if(v.some(n=>!used.has(ek(k,n))))res.push(walk(k));
+  return res.filter(ch=>ch.length>1).map(ch=>{const closed=ch.length>2&&ch[0]===ch[ch.length-1],ks=closed?ch.slice(0,-1):ch;return{pts:ks.map(k=>pts.get(k)),closed}});
+}
+function chaikin(pts,closed,it){
+  for(let t=0;t<it;t++){const o=[],n=pts.length;if(!closed)o.push(pts[0]);const m=closed?n:n-1;
+    for(let i=0;i<m;i++){const a=pts[i],b=pts[(i+1)%n];o.push({x:.75*a.x+.25*b.x,y:.75*a.y+.25*b.y},{x:.25*a.x+.75*b.x,y:.25*a.y+.75*b.y})}
+    if(!closed)o.push(pts[n-1]);pts=o}
+  return pts;
+}
+function clipSeg(a,b){
+  let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y,Pp=[-dx,dx,-dy,dy],Q=[a.x-FL,FR-a.x,a.y-FT,FB-a.y];
+  for(let i=0;i<4;i++){if(Pp[i]===0){if(Q[i]<0)return null}else{const r=Q[i]/Pp[i];if(Pp[i]<0){if(r>t1)return null;if(r>t0)t0=r}else{if(r<t0)return null;if(r<t1)t1=r}}}
+  return[{x:a.x+t0*dx,y:a.y+t0*dy},{x:a.x+t1*dx,y:a.y+t1*dy}];
+}
+function clipLine(pts){
+  const out=[];let cu=null;
+  for(let i=0;i<pts.length-1;i++){const sg=clipSeg(pts[i],pts[i+1]);if(!sg){cu=null;continue}
+    if(cu&&Math.abs(cu[cu.length-1].x-sg[0].x)<1e-6&&Math.abs(cu[cu.length-1].y-sg[0].y)<1e-6)cu.push(sg[1]);else{cu=[sg[0],sg[1]];out.push(cu)}}
+  return out;
+}
+function contourSVG(P,px,py,CO,W,mm){
+  const Z=[],seen=new Set();
+  P.forEach(p=>{if(!isFinite(p.z)||!p.inc)return;const x=px(p.x),y=py(p.y),k=x.toFixed(3)+","+y.toFixed(3);if(seen.has(k))return;seen.add(k);Z.push({x,y,z:p.z,n:p.n})});
+  const R={svg:"",n:0,z:Z.length};
+  if(Z.length<3)return R;
+  if(COL)TRI=Z;
+  const zmin=Math.min(...Z.map(p=>p.z)),zmax=Math.max(...Z.map(p=>p.z));
+  const m0=Math.ceil(zmin/CO.iv-1e-9),m1=Math.floor(zmax/CO.iv+1e-9);
+  if(m1<m0)return R;
+  let T=delaunay(Z);
+  if(isFinite(CO.mx)&&CO.mx>0){const lim=CO.mx*mm,ds=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);T=T.filter(t=>{const a=Z[t[0]],b=Z[t[1]],c=Z[t[2]];return Math.max(ds(a,b),ds(b,c),ds(c,a))<=lim})}
+  let dN="",dI="",lab="";const f2=v=>v.toFixed(2),fs=3.5;
+  for(let m=m0;m<=m1;m++){
+    const lv=+(m*CO.iv).toFixed(6),idx=m%CO.ix===0;
+    for(const ch of levelChains(T,Z,lv)){
+      let pts=ch.pts;if(CO.sm&&pts.length>2)pts=chaikin(pts,ch.closed,4);
+      if(ch.closed)pts=pts.concat([pts[0]]);
+      for(const pc of clipLine(pts)){
+        if(pc.length<2)continue;R.n++;if(COL)COL.push({lv,pts:pc});
+        const d="M"+pc.map(q=>f2(q.x)+" "+f2(q.y)).join("L");
+        if(idx)dI+=d;else dN+=d;
+        if(idx){
+          let L=0;const cum=[0];for(let i=1;i<pc.length;i++){L+=Math.hypot(pc[i].x-pc[i-1].x,pc[i].y-pc[i-1].y);cum.push(L)}
+          if(L<30)continue;
+          let i=1;while(i<pc.length-1&&cum[i]<L/2)i++;
+          const a=pc[i-1],b=pc[Math.min(i+1,pc.length-1)];let ang=Math.atan2(b.y-a.y,b.x-a.x);
+          if(ang>Math.PI/2)ang-=Math.PI;else if(ang<-Math.PI/2)ang+=Math.PI;
+          const c=Math.cos(ang),sn=Math.sin(ang),t=fz(lv),w=t.length*fs*0.56,mp=pc[i];
+          const x=mp.x-c*w/2+sn*1.4,y=mp.y-sn*w/2-c*1.4,deg=Math.round(ang*18000/Math.PI)/100;
+          lab+=`<text x="${f2(x)}" y="${f2(y)}" font-size="${fs}" fill="${CO.col}"${deg?` transform="rotate(${deg} ${f2(x)} ${f2(y)})"`:""}>${t}</text>`;
+        }
+      }
+    }
+  }
+  if(dN)R.svg+=`<path d="${dN}" fill="none" stroke="${CO.col}" stroke-width="${W.tick*1.2}"/>`;
+  if(dI)R.svg+=`<path d="${dI}" fill="none" stroke="${CO.col}" stroke-width="${W.tick*2.4}"/>`;
+  R.svg+=lab;return R;
+}
+
+let COL=null,CPOLY=[],SELC=null,TRI=[],TMM=1,TICKS=[],SELT=null;
+const incR=r=>r.cv!==undefined?!!r.cv:!tf(r.t).nc;
+const TUT={on:false,q:0,dm:0,iv:0.125,nl:0,mx:12,sel:false,out:[],cm:true};
+function nearC(list,x,y){let best=null;for(const c of list){const p=c.pts;for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;let t=l2?((x-a.x)*dx+(y-a.y)*dy)/l2:0;t=t<0?0:t>1?1:t;const qx=a.x+t*dx,qy=a.y+t*dy,d=Math.hypot(x-qx,y-qy);if(!best||d<best.d)best={d,x:qx,y:qy,lv:c.lv}}}return best}
+function hlSVG(W){
+  if(!SELC||!COL)return"";
+  const m=COL.filter(c=>Math.abs(c.lv-SELC.lv)<1e-7);
+  if(!m.length){SELC=null;return""}
+  let d="";m.forEach(c=>{d+="M"+c.pts.map(q=>q.x.toFixed(2)+" "+q.y.toFixed(2)).join("L")});
+  const nr=nearC(m,SELC.x,SELC.y);if(nr){SELC.x=nr.x;SELC.y=nr.y}
+  return `<path d="${d}" fill="none" stroke="#ffd600" stroke-opacity="0.8" stroke-width="${W.tick*7}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#c2008f" stroke-width="${W.tick*2.4}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function drawTip(){
+  try{
+    const g=$("tipg");if(!g)return;g.innerHTML="";
+    if(SELT){const T=TICKS.find(t=>t.key===SELT);if(!T){SELT=null}else{
+      const r=wrap.getBoundingClientRect();if(!r.width)return;
+      const k=V.w/r.width,fs=13*k,fm=v=>v.toFixed(1).replace(".",","),L=["Tanda "+fz(T.lv)+" m",fm(T.dl)+" cm dari "+T.lo.n,fm(T.dh)+" cm dari "+T.hi.n,"(sisi "+T.lo.n+"–"+T.hi.n+": "+fm(T.len)+" cm)"];
+      const mx=Math.max(...L.map(t=>t.length)),w=(mx*0.58+1.8)*fs,lh=fs*1.35,h=lh*L.length+fs*0.5,bx=T.x-w/2,by=T.y-h-9*k;
+      let o=`<line x1="${T.lo.x}" y1="${T.lo.y}" x2="${T.hi.x}" y2="${T.hi.y}" stroke="#c2008f" stroke-opacity="0.45" stroke-width="${3*k}" stroke-linecap="round"/><line x1="${T.lo.x}" y1="${T.lo.y}" x2="${T.x}" y2="${T.y}" stroke="#c2008f" stroke-width="${1.6*k}"/><circle cx="${T.lo.x}" cy="${T.lo.y}" r="${4*k}" fill="none" stroke="#c2008f" stroke-width="${1.6*k}"/><circle cx="${T.hi.x}" cy="${T.hi.y}" r="${4*k}" fill="none" stroke="#c2008f" stroke-width="${1.6*k}" stroke-dasharray="${2*k} ${1.5*k}"/><circle cx="${T.x}" cy="${T.y}" r="${4*k}" fill="#fff" stroke="#c2008f" stroke-width="${1.6*k}"/><rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="${4*k}" fill="#1b1f24" fill-opacity="0.93" stroke="#fff" stroke-width="${0.8*k}"/>`;
+      L.forEach((t,i)=>{o+=`<text x="${T.x}" y="${by+fs*0.25+lh*(i+0.8)}" text-anchor="middle" font-size="${i===0?fs:fs*0.85}" fill="${i===0?"#fff":i===1?"#ffd6f3":"#cfd5db"}" font-family="system-ui,sans-serif" font-weight="${i<2?600:500}">${esc(t)}</text>`});
+      g.innerHTML=o;return}}
+    if(!SELC)return;
+    const r=wrap.getBoundingClientRect();if(!r.width)return;
+    const k=V.w/r.width,fs=13*k,fm=v=>v.toFixed(1).replace(".",","),f2=v=>v.toFixed(2).replace(".",",");
+    let nb=null;for(const p of TRI){const d=Math.hypot(p.x-SELC.x,p.y-SELC.y);if(!nb||d<nb.d)nb={d,p}}
+    const L=["Elevasi "+fz(SELC.lv)+" m"];
+    if(nb){L.push("Dari titik "+nb.p.n+": "+fm(nb.d/10)+" cm");L.push("(lapangan ± "+f2(nb.d/TMM)+" m)")}
+    const mx=Math.max(...L.map(t=>t.length)),w=(mx*0.58+1.8)*fs,lh=fs*1.35,h=lh*L.length+fs*0.5,bx=SELC.x-w/2,by=SELC.y-h-9*k;
+    let o="";
+    if(nb)o+=`<line x1="${SELC.x}" y1="${SELC.y}" x2="${nb.p.x}" y2="${nb.p.y}" stroke="#c2008f" stroke-width="${1.4*k}" stroke-dasharray="${4*k} ${3*k}"/><circle cx="${nb.p.x}" cy="${nb.p.y}" r="${5*k}" fill="none" stroke="#c2008f" stroke-width="${1.6*k}"/>`;
+    o+=`<circle cx="${SELC.x}" cy="${SELC.y}" r="${4*k}" fill="#fff" stroke="#c2008f" stroke-width="${1.6*k}"/><rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="${4*k}" fill="#1b1f24" fill-opacity="0.93" stroke="#fff" stroke-width="${0.8*k}"/>`;
+    L.forEach((t,i)=>{o+=`<text x="${SELC.x}" y="${by+fs*0.25+lh*(i+0.8)}" text-anchor="middle" font-size="${i?fs*0.85:fs}" fill="${i===0?"#fff":"#ffd6f3"}" font-family="system-ui,sans-serif" font-weight="${i===0?600:500}">${esc(t)}</text>`});
+    g.innerHTML=o;
+  }catch(e){}
+}
+function tutSVG(P,px,py,CO,W,mm,T){
+  const A0=[],XX=[],seen=new Set();T.out=[];
+  P.forEach(p=>{if(!isFinite(p.z))return;const x=px(p.x),y=py(p.y);if(!p.inc){XX.push({x,y});return}const k=x.toFixed(3)+","+y.toFixed(3);if(seen.has(k))return;seen.add(k);A0.push({x,y,z:p.z,n:p.n,k:p.k,id:p.id})});
+  const R={svg:"",txt:"",nl:0},dm=Math.max(0,+T.dm||0),iv=+T.iv>0?+T.iv:0.125,lim=dm*mm,Z=[],ds=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  A0.slice().sort((a,b)=>(b.k?1:0)-(a.k?1:0)).forEach(p=>{if(Z.every(q=>ds(p,q)>=lim))Z.push(p)});
+  if(COL&&Z.length>=3)TRI=Z;
+  if(Z.length<3){R.txt="Titik terpilih kurang dari 3. Perkecil “Jarak titik” atau isi kolom Z.";return R}
+  const zmin=Math.min(...Z.map(p=>p.z)),zmax=Math.max(...Z.map(p=>p.z));
+  const m0=Math.ceil(zmin/iv-1e-9),m1=Math.floor(zmax/iv+1e-9);
+  if(m1<m0){R.txt="Interval tidak cocok dengan tinggi titik terpilih. Ubah “Interval”.";return R}
+  const L=[];for(let m=m0;m<=m1;m++)L.push(+(m*iv).toFixed(6));
+  const Tr=delaunay(Z).filter(t=>{const a=Z[t[0]],b=Z[t[1]],c=Z[t[2]];return Math.max(ds(a,b),ds(b,c),ds(c,a))<=(+T.mx>0?+T.mx:12)*mm});
+  const nL=L.length,NN=6+nL;R.nl=NN;const q=Math.min(Math.max(0,T.q|0),NN-1);T.q=q;
+  const BL="#0050c8",RD="#d50000",GR="#9bb3d6",BK="#000000",YL="#ffd600",TG="#999999";
+  const cs=(c,g,t,fg)=>`<span style="background:${c};color:${fg||"#fff"};padding:1px 6px;border-radius:4px;font-weight:600;white-space:nowrap;box-shadow:0 0 0 1px #8886">${g} ${t}</span>`;
+  const f2=v=>v.toFixed(2).replace(".",",");
+  const NB=Z.map(()=>new Set());Tr.forEach(t=>{for(let e=0;e<3;e++){NB[t[e]].add(t[(e+1)%3]);NB[t[(e+1)%3]].add(t[e])}});
+  Z.forEach((p,i)=>{const s=[...NB[i]];if(s.length<3)return;const m=s.reduce((a,j)=>a+Z[j].z,0)/s.length;if(Math.abs(p.z-m)>0.5){T.out.push(p.id);p.dev=p.z-m}});
+  const E=new Map();Tr.forEach(t=>{for(let e=0;e<3;e++){const a=t[e],b=t[(e+1)%3];E.set(a<b?a+"_"+b:b+"_"+a,[a,b])}});
+  const lvD=(ls,sm)=>{let d="";for(const l of ls)for(const ch of levelChains(Tr,Z,l)){let pts=ch.pts;if(sm&&pts.length>2)pts=chaikin(pts,ch.closed,4);if(ch.closed)pts=pts.concat([pts[0]]);for(const pc of clipLine(pts)){if(pc.length<2)continue;if(COL)COL.push({lv:l,pts:pc});d+="M"+pc.map(u=>u.x.toFixed(2)+" "+u.y.toFixed(2)).join("L")}}return d};
+  const sel=new Set(Z);A0.forEach(p=>{if(!sel.has(p))R.svg+=`<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="0.5" fill="#bbbbbb" stroke="none"/>`});
+  const edges=[...E.values()].map(([a,b])=>({A:Z[a],B:Z[b],lv:L.filter(l=>(Z[a].z<l)!==(Z[b].z<l))}));
+  const ce=edges.filter(e=>e.lv.length>=2).sort((u,v)=>ds(u.A,u.B)-ds(v.A,v.B)),ex=ce[Math.floor(ce.length/2)]||null;
+  const crP=(e,v)=>{const t=(v-e.A.z)/(e.B.z-e.A.z);return{x:e.A.x+(e.B.x-e.A.x)*t,y:e.A.y+(e.B.y-e.A.y)*t}};
+  const tickP=(e,v,h)=>{const dx=e.B.x-e.A.x,dy=e.B.y-e.A.y,l=Math.hypot(dx,dy)||1,nx=-dy/l*h,ny=dx/l*h,c=crP(e,v);return`M${(c.x-nx).toFixed(2)} ${(c.y-ny).toFixed(2)}L${(c.x+nx).toFixed(2)} ${(c.y+ny).toFixed(2)}`};
+  const CM=T.cm!==false,f1=v=>v.toFixed(1).replace(".",","),CR="#b00020";
+  const lo=e=>e.A.z<=e.B.z?e.A:e.B,hi=e=>e.A.z<=e.B.z?e.B:e.A;
+  const elen=e=>ds(e.A,e.B)/10;
+  const dcm=(e,v)=>{const a=lo(e),b=hi(e);return elen(e)*(v-a.z)/(b.z-a.z)};
+  const addTk=(e,v)=>{if(!COL)return;const c=crP(e,v),l=lo(e),h=hi(e),d=dcm(e,v);TICKS.push({key:l.n+"|"+h.n+"|"+v,x:c.x,y:c.y,lv:v,lo:l,hi:h,dl:d,dh:elen(e)-d,len:elen(e)})};
+  const cmLab=(e,v,h,fs,nm)=>{const c=crP(e,v),dx=e.B.x-e.A.x,dy=e.B.y-e.A.y,l=Math.hypot(dx,dy)||1;let nx=-dy/l,ny=dx/l;if(ny>0){nx=-nx;ny=-ny}
+    const x=c.x+nx*(h+1),y=c.y+ny*(h+1)+fs*0.35*(1+ny),an=Math.abs(nx)<0.35?"middle":nx>0?"start":"end";
+    return `<text paint-order="stroke" stroke="#ffffff" stroke-width="1.1" stroke-linejoin="round" x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="${an}" font-size="${fs}" font-weight="600" fill="${CR}">${f1(dcm(e,v))}${nm?" cm dari "+esc(lo(e).n):""}</text>`};
+  const cand=[];Tr.forEach(t=>{const lvs=L.filter(l=>{let c=0;for(let e=0;e<3;e++)if((Z[t[e]].z<l)!==(Z[t[(e+1)%3]].z<l))c++;return c===2});if(lvs.length)cand.push({t,lvs})});
+  const pk=cand[Math.floor(cand.length/2)]||null,lvE=pk?pk.lvs[Math.floor(pk.lvs.length/2)]:0;
+  let pts2=[];if(pk)for(let e=0;e<3;e++){const A=Z[pk.t[e]],B=Z[pk.t[(e+1)%3]];if((A.z<lvE)!==(B.z<lvE))pts2.push({e:{A,B},p:crP({A,B},lvE)})}
+  const k=q-5,fin=q===NN-1,cur=k>=0&&k<nL?L[k]:null;
+  if((q===3||q===4)&&pk)R.svg+=`<path d="M${pk.t.map(i=>Z[i].x.toFixed(2)+" "+Z[i].y.toFixed(2)).join("L")}Z" fill="${YL}" fill-opacity="0.6" stroke="none"/>`;
+  if(q===2&&ex)R.svg+=`<path d="M${ex.A.x.toFixed(2)} ${ex.A.y.toFixed(2)}L${ex.B.x.toFixed(2)} ${ex.B.y.toFixed(2)}" fill="none" stroke="${YL}" stroke-width="${W.tick*10}" stroke-linecap="round"/>`;
+  if(q>=1){let jd="";edges.forEach(e=>{jd+="M"+e.A.x.toFixed(2)+" "+e.A.y.toFixed(2)+"L"+e.B.x.toFixed(2)+" "+e.B.y.toFixed(2)});R.svg+=`<path d="${jd}" fill="none" stroke="${q>=3?GR:BL}" stroke-width="${W.tick*(q>=3?1:1.3)}"/>`}
+  if(q===2){let td="";edges.forEach(e=>e.lv.forEach(v=>{td+=tickP(e,v,1.7);addTk(e,v)}));R.svg+=`<path d="${td}" fill="none" stroke="${q===2?BK:TG}" stroke-width="${W.tick*1.8}"/>`}
+  if(q===3||q===4){let td="",lb="";pts2.forEach(o=>{td+=tickP(o.e,lvE,2.6);addTk(o.e,lvE);lb+=`<text paint-order="stroke" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round" x="${(o.p.x+2.6).toFixed(2)}" y="${(o.p.y+1.4).toFixed(2)}" font-size="4.2" fill="${BK}">${fz(lvE)}</text>`});R.svg+=`<path d="${td}" fill="none" stroke="${BK}" stroke-width="${W.tick*4}"/>`+lb}
+  if(CM){let cl="";
+    if((q===3||q===4)&&pk)pts2.forEach(o=>{cl+=cmLab(o.e,lvE,2.8,3.8,true)});
+    if(cur!==null)edges.forEach(e=>{if(e.lv.includes(cur))cl+=cmLab(e,cur,2.8,3.2,true)});
+    R.svg+=cl}
+  if(q===4&&pts2.length===2)R.svg+=`<path d="M${pts2[0].p.x.toFixed(2)} ${pts2[0].p.y.toFixed(2)}L${pts2[1].p.x.toFixed(2)} ${pts2[1].p.y.toFixed(2)}" fill="none" stroke="${RD}" stroke-width="${W.tick*3.5}"/>`;
+  if(cur!==null){
+    const dn=lvD(L.slice(0,k),false);if(dn)R.svg+=`<path d="${dn}" fill="none" stroke="${RD}" stroke-width="${W.tick*1.5}"/>`;
+    const dc=lvD([cur],false);if(dc)R.svg+=`<path d="${dc}" fill="none" stroke="${RD}" stroke-width="${W.tick*3.5}"/>`;
+    let td="";edges.forEach(e=>{if(e.lv.includes(cur)){td+=tickP(e,cur,2.6);addTk(e,cur)}});R.svg+=`<path d="${td}" fill="none" stroke="${BK}" stroke-width="${W.tick*4}"/>`}
+  if(fin){const d=lvD(L,true);R.svg+=`<path d="${d}" fill="none" stroke="${RD}" stroke-width="${W.tick*2.4}"/>`}
+  const isP=p=>(q===3||q===4)&&pk&&pk.t.some(i=>Z[i]===p);
+  let cd="",tx="";
+  Z.forEach(p=>{const x=p.x.toFixed(2),y=p.y.toFixed(2);cd+=`M${(p.x-1.7).toFixed(2)} ${y}L${(p.x+1.7).toFixed(2)} ${y}M${x} ${(p.y-1.7).toFixed(2)}L${x} ${(p.y+1.7).toFixed(2)}`;
+    if(q<2||isP(p))tx+=`<text paint-order="stroke" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round" x="${(p.x+2.2).toFixed(2)}" y="${(p.y-1.8).toFixed(2)}" font-size="4.6" fill="#000000">${esc(p.n)}</text>`;
+    if(q<=2||isP(p))tx+=`<text paint-order="stroke" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round" x="${(p.x+2.2).toFixed(2)}" y="${(p.y+(q<2||isP(p)?3.4:-1.8)).toFixed(2)}" font-size="3.6" fill="#444444">${f2(p.z)}</text>`});
+  R.svg+=`<path d="${cd}" fill="none" stroke="#000" stroke-width="${W.tick*1.6}"/>`+tx;
+  let xd="";XX.forEach(u=>{const a=u.x.toFixed(2),b=u.y.toFixed(2),a0=(u.x-1.2).toFixed(2),a1=(u.x+1.2).toFixed(2),b0=(u.y-1.2).toFixed(2),b1=(u.y+1.2).toFixed(2);xd+=`M${a0} ${b0}L${a1} ${b1}M${a0} ${b1}L${a1} ${b0}`});
+  if(xd)R.svg+=`<path d="${xd}" fill="none" stroke="#9e9e9e" stroke-width="${W.tick*1.2}"/>`;
+  Z.forEach(p=>{if(p.dev!==undefined)R.svg+=`<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="3.6" fill="none" stroke="#d50000" stroke-width="${W.tick*2}" stroke-dasharray="1.2 0.8"/>`});
+  const iT=Tr[Math.floor(Tr.length/2)],nT=iT?iT.map(i=>esc(Z[i].n)).join(", "):"";
+  const TK=cs(BK,"▌","tanda hitam"),RL=cs(RD,"━","garis merah"),BLc=cs(BL,"━","garis biru");
+  if(q===0)R.txt=`<b>Langkah 1 · Pilih titik.</b> Dipakai ${Z.length} titik${dm>0?` (saling berjarak min. ${dm} m)`:" (semua yang dipilih)"}, ${XX.length} titik dilepas (tanda ✕ abu-abu). ${T.out.length?`<b style="color:#d50000">${T.out.length} titik janggal</b> (lingkaran merah putus-putus: Z beda &gt;0,5 m dari tetangga, mungkin atap/tangga/salah ukur). `:""}Tekan “Pilih titik” untuk melepas jenis tertentu atau ketuk titik di peta. Titik abu-abu kecil dilewati. Di samping tanda + : nama titik (atas) dan tinggi Z (bawah). Atur “Jarak titik” untuk lebih rapat atau lebih jarang.`;
+  else if(q===1)R.txt=`<b>Langkah 2 · Buat segitiga.</b> Hubungkan titik terdekat dengan ${BLc} sampai membentuk segitiga, contoh titik ${nT}. Garis tidak boleh bersilangan, hindari segitiga terlalu lancip.`;
+  else if(q===2){const lv=ex?ex.lv[0]:0;R.txt=`<b>Langkah 3 · Tanda tinggi.</b> Di tiap ${BLc}, beri ${TK} di tempat tinggi kelipatan ${fz(iv)} m terlewati.`+(ex?`<br>Contoh ${cs(YL,"▬","garis stabilo kuning","#000")}: titik ${esc(lo(ex).n)} (${f2(lo(ex).z)} m) ke ${esc(hi(ex).n)} (${f2(hi(ex).z)} m) punya ${ex.lv.length} tanda. Tanda ${fz(lv)} m: (${fz(lv)} − ${f2(lo(ex).z)}) ÷ (${f2(hi(ex).z)} − ${f2(lo(ex).z)}) = ${Math.round((lv-lo(ex).z)/(hi(ex).z-lo(ex).z)*100)}% dari ${esc(lo(ex).n)} ke ${esc(hi(ex).n)}.`+(CM?` Panjang sisi di kertas ${f1(elen(ex))} cm, jadi tanda ${fz(lv)} m = <b>${f1(dcm(ex,lv))} cm dari ${esc(lo(ex).n)}</b>.`:""):"")}
+  else if(q===3)R.txt=pk?`<b>Langkah 4 · Sambung, satu-satu (1/3).</b> Lihat satu segitiga ${cs(YL,"▬","kuning","#000")} saja (titik ${pk.t.map(i=>esc(Z[i].n)).join(", ")}). Di sisinya ada 2 ${TK} tebal yang sama-sama bertinggi ${fz(lvE)} m. Tanda abu-abu = tinggi lain, abaikan dulu.`+(CM?` Ukur dari titik terendah sisinya: ${pts2.map(o=>`<b>${f1(dcm(o.e,lvE))} cm dari ${esc(lo(o.e).n)}</b> (sisi ${esc(o.e.A.n)}–${esc(o.e.B.n)}, panjang ${f1(elen(o.e))} cm)`).join("; ")}.`:"")+" Tekan ▶.":"Tidak ada segitiga yang dilewati kontur.";
+  else if(q===4)R.txt=`<b>Langkah 4 · Sambung, satu-satu (2/3).</b> Hubungkan kedua ${TK} tebal tadi dengan satu ${RL}. Itu satu potong kontur ${fz(lvE)} m. Aturannya: satu segitiga, satu potong garis per tinggi; garis hanya menyambung tanda yang tingginya sama.`;
+  else if(cur!==null){const n=edges.filter(e=>e.lv.includes(cur)).length;R.txt=`<b>Langkah 4 · Sambung, satu-satu (3/3). Tinggi ${fz(cur)} m</b> (${k+1} dari ${nL})<br>`+(n?`Hubungkan semua ${TK} tebal bertinggi ${fz(cur)} m (${n} tanda) pada segitiga yang sama dengan ${RL} tebal. ${cs(RD,"─","Garis merah tipis")} = tinggi sebelumnya yang sudah selesai. Tekan ▶ untuk tinggi berikutnya.`+(CM?`<div style="margin-top:4px;max-height:120px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px"><b>Jarak tanda ${fz(cur)} m (cm di kertas, dari titik lebih rendah):</b><br>`+edges.filter(e=>e.lv.includes(cur)).sort((u,v)=>String(lo(u).n).localeCompare(String(lo(v).n),undefined,{numeric:true})).map(e=>`${esc(lo(e).n)} → ${esc(hi(e).n)}: <b style="color:${CR}">${f1(dcm(e,cur))} cm</b> <span class="h">(sisi ${f1(elen(e))} cm)</span>`).join("<br>")+"</div>":""):`Tidak ada tanda di tinggi ini. Tekan ▶ untuk lanjut.`)}
+  else R.txt=`<b>Langkah 5 · Haluskan.</b> ${RL} yang patah-patah dibuat melengkung. Inilah kontur interval ${fz(iv)} m. <b>Ketuk garis kontur</b> untuk melihat elevasinya. ${cs(GR,"━","Garis biru pucat","#000")} = segitiga bantu, boleh dihapus.`;
+  if((q===3||q===4)&&pk){const xs=pk.t.map(i=>Z[i].x),ys=pk.t.map(i=>Z[i].y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);R.focus={x:(x0+x1)/2,y:(y0+y1)/2,w:x1-x0,h:y1-y0}}
+  return R;
+}
+function tutUI(U){TUT.nl=U.nl;$("tx").innerHTML=U.txt;$("tq").max=Math.max(0,U.nl-1);$("tq").value=TUT.q;$("tl").textContent=U.nl?"Langkah "+(TUT.q+1)+"/"+U.nl:"";const w=U.focus?"t":"a";if(w!==TUT.zm){TUT.zm=w;if(U.focus){const r=wrap.getBoundingClientRect(),a=r.width/r.height,F=U.focus,ww=Math.max(F.w*1.7,F.h*1.7*a,30);V.w=ww;V.x=F.x-ww/2;V.y=F.y-(ww/a)/2;setV()}else fitData()}}
+function hatchD(P,sp){sp=sp||2.4;let mn=1e18,mx=-1e18;P.forEach(p=>{const f=p[1]-p[0];mn=Math.min(mn,f);mx=Math.max(mx,f)});if((mx-mn)/sp>3000)return"";let d="";
+  for(let c=Math.ceil(mn/sp)*sp+sp/2;c<mx;c+=sp){const xs=[];
+    for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],fa=a[1]-a[0]-c,fb=b[1]-b[0]-c;if((fa<0)!==(fb<0)){const t=fa/(fa-fb);xs.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}
+    xs.sort((u,v)=>u[0]-v[0]);
+    for(let i=0;i+1<xs.length;i+=2)d+="M"+xs[i][0].toFixed(2)+" "+xs[i][1].toFixed(2)+"L"+xs[i+1][0].toFixed(2)+" "+xs[i+1][1].toFixed(2)}
+  return d}
+function draw(kk){
+  COL=kk?null:[];
+  if(!kk)[...sb.children].forEach((b,i)=>b.classList.toggle("on",i+1===step));
+  const k=kk||($("boost").checked?4:1),W={lay:0.5*k,tick:0.3*k,grid:0.1*k};
+  ensureIds();if(!kk)prune();
+  const CO=readCO(),lab=p=>esc(p.n)+(CO.zl&&isFinite(p.z)?" ("+fz(p.z)+")":"");
+  const P=rows.map(r=>({id:r.id,n:r.n,x:num(r.x),y:num(r.y),z:num(r.z),t:tf(r.t).id,k:!!tf(r.t).ctl,inc:incR(r)})).filter(p=>isFinite(p.x)&&isFinite(p.y));
+  let xmin=0,xmax=0,ymin=0,ymax=0;
+  const B=P.some(p=>p.k)?P.filter(p=>p.k):P;
+  if(B.length){xmin=Math.min(...B.map(p=>p.x));xmax=Math.max(...B.map(p=>p.x));ymin=Math.min(...B.map(p=>p.y));ymax=Math.max(...B.map(p=>p.y))}
+  const sx=P.length?Math.max(...P.map(p=>p.x))-Math.min(...P.map(p=>p.x)):0,sy=P.length?Math.max(...P.map(p=>p.y))-Math.min(...P.map(p=>p.y)):0;
+  const cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;
+  let S=$("sc").value;
+  if(S==="auto"){S=[100,125,200,250,300,400,500,750,1000,1250,2000,2500,5000,10000].find(s=>sx*1000/s<=640&&sy*1000/s<=520)||10000}
+  S=+S;
+  const stepM=0.05*S,mm=1000/S;
+  if(!kk){TRI=[];TMM=mm;TICKS=[]}
+  const gx0=Math.floor(cx/stepM)*stepM,gy0=Math.floor(cy/stepM)*stepM;
+  const X=c=>gx0+(c-8)*stepM,Y=r=>gy0+(r-6)*stepM;
+  const gx=c=>FL+SP*c,gy=r=>FB-SP*r;
+  const px=v=>gx(1)+(v-X(1))*mm,py=v=>gy(1)-(v-Y(1))*mm;
+  let o=`<rect x="0" y="0" width="${PW}" height="${PH}" fill="#fff" stroke="#999" stroke-width="0.3"/>`;
+  const st=`fill="none" stroke="#000" stroke-width="${W.lay}"`;
+  o+=`<rect x="20" y="20" width="1049" height="753" ${st}/><rect x="${FL}" y="${FT}" width="${FR-FL}" height="${FB-FT}" ${st}/>`;
+  const hs=[90,90,90,153,90,90,90],nm=["1 Judul Peta","2 Arah Utara, Skala Numeris dan Grafis","3 Indeks Peta","4 Legenda","5 Datum, Tahun, Metode","6 Pelaksana Pemetaan","7 Pengesahan"];
+  let y=FT;
+  hs.forEach((h,i)=>{o+=`<rect x="889" y="${y}" width="150" height="${h}" ${st}/><text x="895" y="${y+9}" font-size="5" fill="#000">${nm[i]}</text>`;if(i===1)o+=`<text x="895" y="${y+22}" font-size="6" fill="#000">Skala 1:${S}</text>`;y+=h});
+  const ty=`font-size="3.5" fill="#000"`;
+  if(step>=2){
+    const e=step>=4?W.tick:W.grid,gc=step>=4?"#000":"#2f6fd0";
+    for(let c=1;c<=NC;c++){const x=gx(c),t=fmt(X(c));
+      o+=`<path d="M${x} ${FT}v-4M${x} ${FB}v4" stroke="#000" stroke-width="${e}" fill="none"/>`;
+      o+=`<text x="${x+1.2}" y="${FB+6}" ${ty} text-anchor="end" transform="rotate(-90 ${x+1.2} ${FB+6})">${t}</text><text x="${x+1.2}" y="${FT-6}" ${ty} transform="rotate(-90 ${x+1.2} ${FT-6})">${t}</text>`;
+      if(step<4)o+=`<path d="M${x} ${FT}V${FB}" stroke="${gc}" stroke-width="${W.grid}" fill="none"/>`}
+    for(let r=1;r<=NR;r++){const yy=gy(r),t=fmt(Y(r));
+      o+=`<path d="M${FL} ${yy}h-4M${FR} ${yy}h4" stroke="#000" stroke-width="${e}" fill="none"/>`;
+      o+=`<text x="${FL-6}" y="${yy+1.2}" ${ty} text-anchor="end">${t}</text><text x="${FR+5}" y="${yy+1.2}" ${ty}>${t}</text>`;
+      if(step<4)o+=`<path d="M${FL} ${yy}H${FR}" stroke="${gc}" stroke-width="${W.grid}" fill="none"/>`}
+    let d="",dots="";
+    for(let c=1;c<=NC;c++)for(let r=1;r<=NR;r++){const x=gx(c),yy=gy(r);d+=`M${x-3} ${yy}h2M${x+1} ${yy}h2M${x} ${yy-3}v2M${x} ${yy+1}v2`;dots+=`<circle cx="${x}" cy="${yy}" r="0.4" fill="#000"/>`}
+    o+=`<path d="${d}" stroke="#000" stroke-width="${step>=4?W.tick:W.grid}" fill="none"/>`+dots;
+    if(step<4)for(const c of[8,9])for(const r of[6,7])o+=`<circle cx="${gx(c)}" cy="${gy(r)}" r="2.2" fill="none" stroke="#d33" stroke-width="${W.grid*2}"/>`;
+  }
+  let out=0;
+  P.forEach(p=>{const x=px(p.x),y=py(p.y);if(x<FL||x>FR||y<FT||y>FB)out++});
+  if(!kk)lastPos=P.map(p=>({id:p.id,x:px(p.x),y:py(p.y)}));
+  let cinfo="";
+  if(step>=3){
+    const byId=new Map(P.map(p=>[p.id,p])),pth=pp=>"M"+pp.map(p=>px(p.x).toFixed(2)+" "+py(p.y).toFixed(2)).join("L");
+    if(TUT.on){const U=tutSVG(P,px,py,CO,W,mm,TUT);o+=U.svg;if(!kk)tutUI(U);cinfo=" · tutorial kontur"}
+    else if(CO.on){const C=contourSVG(P,px,py,CO,W,mm);o+=C.svg;
+      cinfo=C.err?` · <b>kontur: ${C.err}</b>`:C.z<3?` · <b>kontur butuh minimal 3 titik berisi Z (baru ${C.z})</b>`:` · kontur ${C.n} garis, interval ${fz(CO.iv)} m, indeks tiap ${CO.ix} garis`}
+    if(!kk)o+=hlSVG(W);
+    if(step>=5&&!TUT.on){
+    types.forEach(t=>{if(!t.connect)return;const pp=orderPts(t,P.filter(p=>p.t===t.id));if(pp.length<2)return;
+      if(t.hatch&&t.closed&&pp.length>2){const hd=hatchD(pp.map(p=>[px(p.x),py(p.y)]));if(hd)o+=`<path d="${hd}" fill="none" stroke="${t.color}" stroke-width="${W.tick*0.7}"/>`}
+      o+=`<path d="${pth(pp)}${t.closed&&pp.length>2?"Z":""}" fill="none" stroke="${t.color}" stroke-width="${W.tick}"/>`;
+      if(!kk&&t.order==="manual")pp.forEach((p,i)=>{o+=`<text x="${px(p.x)+1.5}" y="${py(p.y)+5}" font-size="3.2" fill="${t.color}">${i+1}</text>`})});
+    lines.forEach(l=>{const pp=l.pts.map(i=>byId.get(i)).filter(Boolean);if(pp.length<2)return;
+      if(l.hatch&&l.closed&&pp.length>2){const hd=hatchD(pp.map(p=>[px(p.x),py(p.y)]));if(hd)o+=`<path d="${hd}" fill="none" stroke="${l.color}" stroke-width="${W.tick*0.7}"/>`}
+      o+=`<path d="${pth(pp)}${l.closed&&pp.length>2?"Z":""}" fill="none" stroke="${l.color}" stroke-width="${W.tick*(l.thick?3:1.5)}"/>`});
+    if(!kk&&cur&&cur.pts.length){const pp=cur.pts.map(i=>byId.get(i)).filter(Boolean),c=$("lcol").value;
+      if(pp.length>1)o+=`<path d="${pth(pp)}${$("lclose").checked&&pp.length>2?"Z":""}" fill="none" stroke="${c}" stroke-width="${W.tick*1.5}" stroke-dasharray="2 1.5"/>`;
+      pp.forEach((p,i)=>{const x=px(p.x),y=py(p.y);o+=`<circle cx="${x}" cy="${y}" r="2.6" fill="none" stroke="${c}" stroke-width="${W.tick}"/><text x="${x+3}" y="${y+5}" font-size="3.5" fill="${c}">${i+1}</text>`})}
+    }
+    if(!TUT.on)P.forEach(p=>{
+      const x=px(p.x),y=py(p.y),t=tf(p.t),z=+t.sz||1,r=1.45*z,c=t.color,sw=W.tick,dot=`<circle cx="${x}" cy="${y}" r="0.45" fill="${c}"/>`;
+      let g;
+      if(t.shape==="filled")g=`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${c}" stroke-width="${sw}"/>`;
+      else if(t.shape==="tree")g=`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${c}" stroke-width="${sw}"/><path d="M${x} ${y+r}L${x} ${y+r+1.3*z}" fill="none" stroke="${c}" stroke-width="${sw*2}"/>`;
+      else if(t.shape==="square")g=`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="none" stroke="${c}" stroke-width="${sw}"/>`+dot;
+      else if(t.shape==="triangle")g=`<path d="M${x} ${y-r*1.15}L${x+r*1.05} ${y+r*0.8}L${x-r*1.05} ${y+r*0.8}Z" fill="none" stroke="${c}" stroke-width="${sw}"/>`+dot;
+      else if(t.shape==="cross")g=`<path d="M${x-r} ${y}L${x+r} ${y}M${x} ${y-r}L${x} ${y+r}" fill="none" stroke="${c}" stroke-width="${sw}"/>`;
+      else g=`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="${sw}"/>`+dot;
+      o+=g+`<text x="${x+r*1.9}" y="${y-r*1.25}" font-size="${(4.1*z).toFixed(2)}" fill="${c}">${lab(p)}</text>`});
+  }
+  if(kk)return o;
+  $("g").innerHTML=o;CPOLY=COL||[];COL=null;drawTip();
+  $("info").innerHTML=`${P.length} titik valid · titik tengah KKH: X ${f6(cx)}, Y ${f6(cy)} (Xmin ${f6(xmin)}, Xmax ${f6(xmax)}, Ymin ${f6(ymin)}, Ymax ${f6(ymax)}) · skala 1:${S} · grid 5 cm = ${fmt(stepM)} m · 4 grid tengah: X ${fmt(X(8))} dan ${fmt(X(9))}; Y ${fmt(Y(6))} dan ${fmt(Y(7))}`+(step>=4?" · grid bantu dihapus":"")+(step>=5?" · garis sambung tampil":"")+cinfo+(out?` · <b>${out} titik di luar muka peta, perbesar skala</b>`:"");
+}
+
+// ---------- panel data ----------
+const msg=(t,err)=>{$("msg").textContent=t;$("msg").className=err?"err":""};
+const selD=new Set();
+function updSel(){for(const r of [...selD])if(!rows.includes(r))selD.delete(r);const b=$("seldel");b.textContent="Hapus terpilih ("+selD.size+")";b.disabled=!selD.size}
+function renderList(){
+  const L=$("list");L.innerHTML="";
+  rows.forEach((r,i)=>{
+    const d=document.createElement("div");d.className="li";d.style.gridTemplateColumns="22px 1.3fr 1fr 1fr .8fr 78px 30px";
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=selD.has(r);cb.style.cssText="width:auto;margin:0";cb.onchange=()=>{cb.checked?selD.add(r):selD.delete(r);updSel()};
+    const mk=(key,ph)=>{const inp=document.createElement("input");inp.value=r[key]??"";inp.placeholder=ph;if(key!=="n")inp.inputMode="decimal";inp.oninput=()=>{r[key]=inp.value;if(key==="n"){const m=matchType(r.n);if(m){r.t=m.id;sel.value=m.id}}chg()};return inp};
+    const sel=document.createElement("select");types.forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=t.name;sel.appendChild(o)});sel.value=tf(r.t).id;sel.onchange=()=>{r.t=sel.value;chg()};
+    const del=document.createElement("button");del.textContent="×";del.onclick=()=>{rows.splice(i,1);selD.delete(r);renderList();chg()};
+    d.append(cb,mk("n","Nama"),mk("x","X"),mk("y","Y"),mk("z","Z"),sel,del);L.appendChild(d)});
+  updSel();
+  fillSel();
+}
+$("selall").onclick=()=>{rows.forEach(r=>selD.add(r));renderList()};
+$("selnone").onclick=()=>{selD.clear();renderList()};
+$("seldel").onclick=()=>{const n=selD.size;if(!n)return;rows=rows.filter(r=>!selD.has(r));selD.clear();renderList();chg();msg(n+" titik dihapus. Bisa dibatalkan dengan Undo.")};
+$("dbtn").onclick=()=>{const p=$("panel");p.hidden=!p.hidden;$("dbtn").classList.toggle("on",!p.hidden);if(!p.hidden)renderList()};
+function addPoint(){
+  const x=$("ax").value,y=$("ay").value,z=$("az").value.trim();
+  if(!isFinite(num(x))||!isFinite(num(y))){msg("Isi X dan Y dengan angka.",1);return}
+  if(z&&!isFinite(num(z))){msg("Z harus angka (atau kosongkan).",1);return}
+  const n=$("an").value.trim()||"Titik "+(rows.length+1);
+  rows.push({id:uid(),n,x:x.trim(),y:y.trim(),z,t:$("at").value||detType(n)});
+  $("an").value=$("ax").value=$("ay").value=$("az").value="";$("an").focus();
+  msg("Titik “"+n+"” ditambahkan.");renderList();chg();
+}
+$("add").onclick=addPoint;
+["an","ax","ay","az"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")addPoint()}));
+$("reset").onclick=()=>{rows=defRows();renderList();chg();msg("Data contoh dimuat.")};
+let armed=0;
+$("clear").onclick=()=>{if(!armed){armed=1;$("clear").textContent="Yakin kosongkan?";setTimeout(()=>{armed=0;$("clear").textContent="Kosongkan"},3000);return}armed=0;$("clear").textContent="Kosongkan";rows=[];renderList();chg();msg("Semua data dikosongkan.")};
+
+
+// ---------- ubah Z sekaligus ----------
+const zmsg=(t,err)=>{$("zm").textContent=t;$("zm").style.color=err?"var(--warn)":"";};
+const zFmt=v=>String(+v.toFixed(4));
+function zTargets(){return $("zscope").value==="sel"?rows.filter(r=>selD.has(r)):rows.slice()}
+$("zshift").onclick=()=>{
+  const o=num($("zoff").value.replace(/^\+/,""));
+  if(!isFinite(o)){zmsg("Isi angka geser dulu, contoh +0,5 atau -0,25.",1);return}
+  const T=zTargets();if(!T.length){zmsg("Tidak ada titik yang dicentang.",1);return}
+  let n=0;T.forEach(r=>{const z=num(r.z);if(isFinite(z)){r.z=zFmt(z+o);n++}});
+  if(!n){zmsg("Tidak ada titik yang punya Z.",1);return}
+  renderList();chg();zmsg(n+" titik digeser "+(o>0?"+":"")+zFmt(o)+" m. Bisa Undo.");
+};
+$("zapply").onclick=()=>{
+  const T=zTargets(),ls=$("zpaste").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!ls.length){zmsg("Tempel dulu daftar Z-nya.",1);return}
+  if(!T.length){zmsg("Tidak ada titik yang dicentang.",1);return}
+  const parts=l=>/\t|;/.test(l)?l.split(/\t|;/).map(x=>x.trim()):l.split(",").length===4?l.split(",").map(x=>x.trim()):l.split(/\s+/);
+  const single=ls.every(l=>{const p=parts(l);return p.length===1&&(p[0]==="-"||isFinite(num(p[0])))});
+  let n=0,miss=[];
+  if(single){
+    ls.forEach((l,i)=>{if(i>=T.length||l==="-")return;T[i].z=zFmt(num(l));n++});
+    zmsg(n+" titik diganti Z-nya."+(ls.length!==T.length?" Perhatian: "+ls.length+" angka tapi "+T.length+" titik"+(ls.length<T.length?", sisanya tidak berubah.":", kelebihannya diabaikan."):""),ls.length!==T.length);
+  }else{
+    const by=new Map();T.forEach(r=>{const k=String(r.n).trim().toLowerCase();if(!by.has(k))by.set(k,[]);by.get(k).push(r)});
+    ls.forEach(l=>{const p=parts(l);if(p.length<2)return;const z=num(p[p.length-1]);
+      const nm=(/\t|;/.test(l)||p.length===4?p[0]:p.slice(0,-1).join(" ")).toLowerCase();
+      if(!isFinite(z)){if(p[p.length-1]!=="-")miss.push(p[0]);return}
+      const g=by.get(nm);if(!g){miss.push(nm);return}
+      g.forEach(r=>{r.z=zFmt(z);n++})});
+    zmsg(n+" titik diganti Z-nya."+(miss.length?" Nama tidak ketemu: "+miss.slice(0,6).join(", ")+(miss.length>6?" …":""):""),miss.length&&!n);
+  }
+  if(n){renderList();chg()}
+};
+function parseText(text){
+  const out=[];
+  text.split(/\r?\n/).forEach(line=>{
+    line=line.trim();if(!line)return;
+    let n,x,y,z="";
+    if(/\t|;/.test(line)){[n,x,y,z=""]=line.split(/\t|;/).map(s=>s.trim())}
+    else if(line.split(",").length===4){[n,x,y,z]=line.split(",").map(s=>s.trim())}
+    else{const m=line.match(/^(.*?)[\s,]+(-?[\d.,]+)[\s,]+(-?[\d.,]+)$/);if(m){n=m[1];x=m[2];y=m[3]}}
+    if(n===undefined||!isFinite(num(x))||!isFinite(num(y)))return;
+    out.push({n:n||"Titik "+(out.length+1),x:String(x),y:String(y),z:isFinite(num(z))?String(z):"",t:detType(n||"")})});
+  return out;
+}
+function setRows(nr,src,force){
+  if(!nr.length){msg("Tidak ada baris koordinat yang terbaca.",1);return}
+  rows=(force||$("mode").value)==="append"?rows.concat(nr):nr;
+  renderList();chg();msg(nr.length+" titik dari "+src+" dimasukkan. Periksa angkanya.");
+}
+$("apply").onclick=()=>{const r=parseText($("paste").value);setRows(r,"tempelan","replace");if(r.length)$("paste").value=""};
+function sortRows(dir){
+  if(rows.length<2)return;
+  const cmp=(a,b)=>String(a.n||"").localeCompare(String(b.n||""),undefined,{numeric:true,sensitivity:"base"})*dir;
+  rows=rows.map((r,i)=>[r,i]).sort((a,b)=>cmp(a[0],b[0])||a[1]-b[1]).map(p=>p[0]);
+  renderList();chg();msg("Data diurutkan menurut nama ("+(dir>0?"A→Z":"Z→A")+"). Angka diurutkan wajar: P2 sebelum P10.");
+}
+$("sortaz").onclick=()=>sortRows(1);
+$("sortza").onclick=()=>sortRows(-1);
+$("addp").onclick=()=>{const r=parseText($("paste").value);setRows(r,"tempelan","append");if(r.length)$("paste").value=""};
+
+// upload screenshot
+
+$("fimg").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  msg("Membaca gambar...");
+  try{
+    const sample=CL&&CL.use?await CL.use("sample"):null;
+    if(!sample){msg("Fitur baca gambar tidak tersedia di tampilan ini. Gunakan Excel/CSV atau ketik manual.",1);return}
+    let blob=f;
+    try{const u=URL.createObjectURL(f),im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u}),s=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.92))||f}catch(x){blob=f}
+    if(sample.limits){try{const l=await sample.limits();if(l&&!l.images){msg("Pembacaan gambar tidak tersedia di tampilan ini. Pakai Excel/CSV atau tempel dari spreadsheet.",1);return}}catch(x){}}
+    const q="Gambar ini adalah tabel koordinat titik survei (kolom nama titik, X/E, Y/N). Baca semua baris data. Jawab HANYA dengan JSON array berisi objek {\"n\":nama titik,\"x\":\"angka X\",\"y\":\"angka Y\",\"z\":\"angka Z atau elevasi jika ada kolomnya, jika tidak ada isi string kosong\"}. Salin angka PERSIS seperti tertulis dengan semua digit; jika pemisah desimal berupa koma, ubah menjadi titik. Abaikan header dan nomor baris. Jangan menebak angka yang tidak terbaca, isi dengan string kosong.";
+    const data=await sample.json(q,{images:[blob],cache:false});
+    const nr=(Array.isArray(data)?data:[]).map(d=>({n:String(d.n||""),x:String(d.x??""),y:String(d.y??""),z:isFinite(num(d.z??""))?String(d.z):"",t:detType(d.n||"")})).filter(r=>r.n||r.x||r.y);
+    setRows(nr,"gambar");
+  }catch(err){
+    msg(err&&err.code==="not_granted"?"Izin membaca gambar ditolak.":"Gagal membaca gambar ("+((err&&(err.code||err.message))||"error")+"). Coba lagi atau ketik manual.",1);
+  }
+};
+// upload Excel / CSV
+
+function loadXLSX(){return new Promise((ok,no)=>{if(window.XLSX)return ok();const s=document.createElement("script");s.src="xlsx.full.min.js";s.onload=ok;s.onerror=()=>{const t=document.createElement("script");t.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";t.onload=ok;t.onerror=()=>no(new Error("xlsx"));document.head.appendChild(t)};document.head.appendChild(s)})}
+$("ffile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  msg("Membaca file...");
+  try{
+    if(/\.(csv|tsv|txt)$/i.test(f.name)){setRows(parseText(await f.text()),f.name);return}
+    await loadXLSX();
+    const wb=XLSX.read(await f.arrayBuffer(),{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]];
+    const out=[];
+    XLSX.utils.sheet_to_json(ws,{header:1,raw:true}).forEach(r=>{
+      const nums=r.filter(v=>v!==""&&v!=null&&isFinite(num(v))),strs=r.filter(v=>typeof v==="string"&&v.trim()&&!isFinite(num(v)));
+      if(nums.length<2)return;
+      const n=(strs[0]||"Titik "+(out.length+1)).trim();
+      out.push({n,x:String(nums[0]),y:String(nums[1]),z:nums.length>2?String(nums[2]):"",t:detType(n)})});
+    setRows(out,f.name);
+  }catch(err){msg("Gagal membaca file ("+((err&&(err.message||err.code))||"error")+"). Coba simpan sebagai CSV, atau tempel isinya.",1)}
+};
+
+// ---------- jenis titik ----------
+const mkEl=(tag,att,par)=>{const e=document.createElement(tag);Object.assign(e,att||{});if(par)par.appendChild(e);return e};
+const SHAPES=[["ring","Lingkaran"],["filled","Bulat penuh"],["tree","Pohon"],["square","Kotak"],["triangle","Segitiga"],["cross","Silang"]];
+const PAL=["#e08a00","#8e44ad","#00897b","#c2185b","#6d4c41","#546e7a","#f4511e","#7cb342"];
+function renderTypes(){
+  ensureIds();const L=$("tlist");L.innerHTML="";
+  const at=$("at"),av=at.value;at.innerHTML="";mkEl("option",{value:"",textContent:"Jenis titik baru: otomatis dari nama"},at);
+  types.forEach((t,i)=>{
+    mkEl("option",{value:t.id,textContent:"Jenis titik baru: "+t.name},at);
+    const d=mkEl("div",{className:"ty"},L),r1=mkEl("div",{className:"r"},d),r2=mkEl("div",{className:"r"},d);
+    const c=mkEl("input",{type:"color",value:t.color},r1);c.oninput=()=>{t.color=c.value;chg()};
+    const nI=mkEl("input",{type:"text",value:t.name,placeholder:"Nama jenis"},r1);nI.style.flex="1";nI.style.minWidth="90px";
+    nI.oninput=()=>{t.name=nI.value;[...at.options].forEach((o,j)=>{if(j===i+1)o.textContent="Jenis titik baru: "+t.name});renderList();chg()};
+    const sh=mkEl("select",{},r1);SHAPES.forEach(q=>mkEl("option",{value:q[0],textContent:q[1]},sh));sh.value=t.shape;sh.onchange=()=>{t.shape=sh.value;chg()};
+    const sz=mkEl("input",{type:"number",value:t.sz,step:"0.1",min:"0.3",max:"4",title:"Ukuran"},r1);sz.style.width="56px";sz.oninput=()=>{t.sz=Math.min(4,Math.max(0.3,+sz.value||1));chg()};
+    const del=mkEl("button",{textContent:"×",title:"Hapus jenis",disabled:types.length<2},r1);
+    del.onclick=()=>{types.splice(i,1);rows.forEach(r=>{if(r.t===t.id)r.t=dfl().id});renderTypes();renderList();chg()};
+    const pr=mkEl("input",{type:"text",value:t.pre||"",placeholder:"Awalan nama, pisah koma"},r2);pr.style.flex="1";pr.style.minWidth="110px";pr.oninput=()=>{t.pre=pr.value;save();hsched()};
+    [["Sambung","connect"],["Tutup","closed"],["Arsir","hatch"],["Kontrol","ctl"]].forEach(q=>{const l=mkEl("label",{},r2),k=mkEl("input",{type:"checkbox",checked:!!t[q[1]]},l);l.append(q[0]);k.onchange=()=>{t[q[1]]=k.checked;chg();if(q[1]==="connect")renderTypes()}});
+    if(t.connect){
+      const r3=mkEl("div",{className:"r"},d);
+      mkEl("span",{className:"h",textContent:"Urutan sambung:"},r3);
+      const od=mkEl("select",{},r3);
+      [["data","Urutan data"],["nama","Nama (A-Z, angka berurut)"],["x","X kecil ke besar"],["y","Y kecil ke besar"],["dekat","Terdekat berurutan"],["manual","Atur manual"]].forEach(q=>mkEl("option",{value:q[0],textContent:q[1]},od));
+      od.value=t.order||"data";od.onchange=()=>{t.order=od.value;renderTypes();chg()};
+      const rv=mkEl("label",{},r3),rc=mkEl("input",{type:"checkbox",checked:!!t.rev},rv);rv.append("Balik arah");rc.onchange=()=>{t.rev=rc.checked;chg()};
+      if((t.order||"data")==="manual"){
+        const ed=mkEl("div",{},d);ed.style.cssText="display:flex;flex-direction:column;gap:4px";
+        const list=manualList(t);
+        list.forEach((r,j)=>{
+          const w=mkEl("div",{className:"ln"},ed);w.style.gridTemplateColumns="28px 1fr 34px 34px";
+          mkEl("span",{textContent:(j+1)+"."},w);mkEl("span",{textContent:r.n||"?"},w);
+          const up=mkEl("button",{textContent:"▲",disabled:j===0},w),dn=mkEl("button",{textContent:"▼",disabled:j===list.length-1},w);
+          const mv=dl=>{const ids=list.map(x=>x.id),k=j+dl;[ids[j],ids[k]]=[ids[k],ids[j]];t.seq=ids;renderTypes();chg()};
+          up.onclick=()=>mv(-1);dn.onclick=()=>mv(1)});
+        mkEl("span",{className:"h",textContent:list.length?"Nomor urutan juga tampil di peta.":"Belum ada titik berjenis ini."},ed);
+      }
+    }
+  });
+  if([...at.options].some(o=>o.value===av))at.value=av;
+}
+$("tadd").onclick=()=>{types.push({id:uid(),name:"Jenis "+(types.length+1),color:PAL[(types.length-3+PAL.length*4)%PAL.length],shape:"filled",sz:1,pre:"",connect:false,closed:false,ctl:false});renderTypes();renderList();chg()};
+$("tre").onclick=()=>{let n=0;rows.forEach(r=>{const m=matchType(r.n);if(m&&r.t!==m.id){r.t=m.id;n++}});renderList();chg();msg(n+" titik diubah jenisnya sesuai awalan nama.")};
+
+// ---------- garis hubung ----------
+const nm=id=>{const r=rows.find(r=>r.id===id);return r?(r.n||"?"):"?"};
+function fillSel(){
+  const sl=$("lsel");if(document.activeElement===sl)return;
+  const v=sl.value;sl.innerHTML="";
+  rows.forEach(r=>{const o=document.createElement("option");o.value=r.id||"";o.textContent=r.n||"(tanpa nama)";sl.appendChild(o)});
+  if(v)sl.value=v;
+}
+function uiLine(){
+  const on=!!cur;
+  $("lnew").textContent=on?"Simpan garis"+(cur.pts.length?" ("+cur.pts.length+" titik)":""):"Mulai sambung titik";
+  $("lnew").classList.toggle("on",on);$("lcancel").hidden=!on;$("lpick").hidden=!on;
+  $("lhint").textContent=on?(cur.pts.length?cur.pts.map(nm).join(" → "):"Ketuk titik di peta berurutan, atau pilih dari daftar lalu tekan “+ Titik”."):"Tekan “Mulai sambung titik”, lalu pilih titik berurutan di peta atau dari daftar. Pilih warna sebelum menyimpan.";
+}
+function renderLines(){
+  const L=$("llist");L.innerHTML="";
+  lines.forEach((l,i)=>{
+    const d=document.createElement("div");d.className="ln";
+    const lb=()=>l.pts.map(nm).join(" → ")+(l.closed?" ⟲":"");
+    const c=document.createElement("input");c.type="color";c.value=l.color||"#e0301e";c.oninput=()=>{l.color=c.value;chg()};
+    const t=document.createElement("span");t.textContent=lb();
+    const lab=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=!!l.closed;
+    cb.onchange=()=>{l.closed=cb.checked&&l.pts.length>2;cb.checked=l.closed;t.textContent=lb();chg()};lab.append(cb,"tutup");
+    const del=document.createElement("button");del.textContent="×";del.onclick=()=>{lines.splice(i,1);renderLines();chg()};
+    const mkc=(txt,key)=>{const lb=document.createElement("label"),k=document.createElement("input");k.type="checkbox";k.checked=!!l[key];k.onchange=()=>{l[key]=k.checked;chg()};lb.append(k,txt);return lb};
+    d.style.gridTemplateColumns="36px 1fr auto auto auto 30px";d.append(c,t,lab,mkc("arsir","hatch"),mkc("tebal","thick"),del);L.appendChild(d)});
+}
+function addCur(id){if(!cur||!id||cur.pts[cur.pts.length-1]===id)return;cur.pts.push(id);uiLine();draw()}
+$("lnew").onclick=()=>{
+  if(!cur){cur={pts:[]};if(step<5)step=5;uiLine();chg();return}
+  if(cur.pts.length<2){$("lhint").textContent="Pilih minimal 2 titik dulu.";return}
+  lines.push({id:uid(),pts:cur.pts.slice(),color:$("lcol").value,closed:$("lclose").checked&&cur.pts.length>2,hatch:$("lhatch").checked,thick:$("lthick").checked});
+  cur=null;uiLine();renderLines();chg();
+};
+$("lcancel").onclick=()=>{cur=null;uiLine();draw()};
+$("ladd").onclick=()=>{const sl=$("lsel");if(!cur||!sl.value)return;addCur(sl.value);if(sl.selectedIndex<sl.options.length-1)sl.selectedIndex++};
+$("lback").onclick=()=>{if(cur&&cur.pts.length){cur.pts.pop();uiLine();draw()}};
+["input","change"].forEach(ev=>["lcol","lclose"].forEach(id=>$(id).addEventListener(ev,()=>{if(cur)draw()})));
+["input","change"].forEach(ev=>["cont","ci","cx","ccol","csm","cmax","zlab"].forEach(id=>$(id).addEventListener(ev,chg)));
+$("undo").onclick=undo;$("redo").onclick=redo;
+document.addEventListener("keydown",e=>{
+  const t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT")return;
+  if((e.ctrlKey||e.metaKey)&&!e.altKey){const k=e.key.toLowerCase();if(k==="z"){e.preventDefault();e.shiftKey?redo():undo()}else if(k==="y"){e.preventDefault();redo()}}
+});
+
+// ---------- pan & zoom (vektor, tetap tajam) ----------
+const wrap=$("wrap"),svg=$("s");let V={x:0,y:0,w:PW};
+function setV(){const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return;svg.setAttribute("viewBox",`${V.x} ${V.y} ${V.w} ${V.w*r.height/r.width}`);drawTip()}
+function fit(){const r=wrap.getBoundingClientRect();const a=r.width/r.height;const w=Math.max(PW*1.04,PH*1.04*a);V.w=w;V.x=(PW-w)/2;V.y=PH/2-(w/a)/2;setV()}
+function zoomAt(sx,sy,f){const r=wrap.getBoundingClientRect();const wx=V.x+sx/r.width*V.w,wy=V.y+sy/r.width*V.w;const nw=Math.min(3000,Math.max(15,V.w*f));f=nw/V.w;V.x=wx-(wx-V.x)*f;V.y=wy-(wy-V.y)*f;V.w=nw;setV()}
+wrap.addEventListener("wheel",e=>{e.preventDefault();const r=wrap.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(e.deltaY*0.0015))},{passive:false});
+const PT=new Map();let last=null,tapS=null;
+wrap.addEventListener("pointerdown",e=>{tapS=PT.size===0?{x:e.clientX,y:e.clientY}:null;wrap.setPointerCapture(e.pointerId);PT.set(e.pointerId,[e.clientX,e.clientY]);last=null});
+wrap.addEventListener("pointermove",e=>{if(!PT.has(e.pointerId))return;const r=wrap.getBoundingClientRect();const old=[...PT.values()];PT.set(e.pointerId,[e.clientX,e.clientY]);const cur=[...PT.values()];
+  if(cur.length===1){V.x-=(e.clientX-old[0][0])/r.width*V.w;V.y-=(e.clientY-old[0][1])/r.width*V.w;setV()}
+  else if(cur.length===2){const d=Math.hypot(cur[0][0]-cur[1][0],cur[0][1]-cur[1][1]);const mx=(cur[0][0]+cur[1][0])/2-r.left,my=(cur[0][1]+cur[1][1])/2-r.top;if(last)zoomAt(mx,my,last/d);last=d}});
+function onTap(e){
+  const r=wrap.getBoundingClientRect(),u=V.w/r.width,wx=V.x+(e.clientX-r.left)*u,wy=V.y+(e.clientY-r.top)*u;
+  if(cur||(TUT.on&&TUT.sel)){
+    let b=null,bd=16*u;lastPos.forEach(p=>{const d=Math.hypot(p.x-wx,p.y-wy);if(d<bd){bd=d;b=p}});
+    if(b){if(cur)addCur(b.id);else togInc(b.id);return}
+  }
+  if(cur)return;
+  if(TUT.on&&TICKS.length){let bt=null,bd=12*u;TICKS.forEach(t=>{const d=Math.hypot(t.x-wx,t.y-wy);if(d<bd){bd=d;bt=t}});
+    if(bt){SELT=SELT===bt.key?null:bt.key;SELC=null;draw();return}
+    if(SELT){SELT=null;draw();return}}
+  const n=CPOLY.length?nearC(CPOLY,wx,wy):null;
+  if(n&&n.d<=14*u){SELC={lv:n.lv,x:n.x,y:n.y};SELT=null}
+  else if(SELC)SELC=null;
+  else return;
+  draw();
+}
+const up=e=>{if(e.type==="pointerup"&&tapS&&PT.size===1&&Math.hypot(e.clientX-tapS.x,e.clientY-tapS.y)<8)onTap(e);tapS=null;PT.delete(e.pointerId);last=null};
+wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",up);
+$("fit").onclick=fit;
+function fitData(){if(!lastPos.length)return;const xs=lastPos.map(p=>p.x),ys=lastPos.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),r=wrap.getBoundingClientRect(),a=r.width/r.height,w=Math.max((x1-x0)*1.15,(y1-y0)*1.15*a,30);V.w=w;V.x=(x0+x1)/2-w/2;V.y=(y0+y1)/2-(w/a)/2;setV()}
+$("tbtn").onclick=()=>{TUT.on=!TUT.on;TUT.zm=null;$("trow").hidden=!TUT.on;$("tbtn").classList.toggle("on",TUT.on);if(TUT.on&&step<3)step=3;draw();if(TUT.on)fitData()};
+$("tmin").onclick=()=>{const m=$("trow").classList.toggle("mini");$("tmin").textContent=m?"▸ Besarkan":"▾ Kecilkan";setTimeout(()=>{setV()},0)};
+$("tprev").onclick=()=>{TUT.q=Math.max(0,TUT.q-1);draw()};
+$("tnext").onclick=()=>{TUT.q++;draw()};
+$("tdm").oninput=()=>{const v=num($("tdm").value);TUT.dm=v>=0?v:0;TUT.q=0;draw()};
+$("tmx").oninput=()=>{const v=num($("tmx").value);TUT.mx=v>0?v:12;TUT.q=0;draw()};
+function togInc(id){const r=rows.find(x=>x.id===id);if(!r)return;r.cv=!incR(r);chg();buildSel()}
+function buildSel(){
+  const B=$("tsel"),o=B.querySelector(".pl"),st=o?o.scrollTop:0;B.innerHTML="";if(!TUT.sel)return;
+  mkEl("div",{className:"h",textContent:"Centang titik yang ikut triangulasi, atau ketuk titik di peta. Lepas titik atap, lantai bangunan, tangga, dasar kolam."},B);
+  const R=mkEl("div",{className:"row"},B),fi=mkEl("input",{placeholder:"Cari nama titik",value:TUT.f||""},R);fi.style.flex="1";
+  const cnt=mkEl("span",{className:"h"},R),R2=mkEl("div",{className:"row"},B),L=mkEl("div",{className:"pl"},B);
+  L.style.cssText="max-height:190px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:2px 6px";
+  const wz=rows.filter(r=>isFinite(num(r.z))),vis=()=>wz.filter(r=>!TUT.f||String(r.n).toLowerCase().includes(TUT.f.toLowerCase()));
+  const upd=()=>{cnt.textContent=wz.filter(incR).length+" dari "+wz.length+" ikut"};
+  const fill=()=>{L.innerHTML="";vis().forEach(r=>{const l=mkEl("label",{},L),c=mkEl("input",{type:"checkbox",checked:incR(r)},l);l.append(" "+(r.n||"?")+" ("+fz(num(r.z))+")");c.onchange=()=>{r.cv=c.checked;upd();chg()}});upd()};
+  fi.oninput=()=>{TUT.f=fi.value;fill()};fill();L.scrollTop=st;
+  const bt=(t,f)=>mkEl("button",{textContent:t,onclick:()=>{f();chg();buildSel()}},R2);
+  bt("Ikutkan yang tampil",()=>vis().forEach(r=>{r.cv=true}));
+  bt("Lepas yang tampil",()=>vis().forEach(r=>{r.cv=false}));
+  bt("Balik yang tampil",()=>vis().forEach(r=>{r.cv=!incR(r)}));
+  bt("Semua ikut",()=>rows.forEach(r=>{delete r.cv}));
+  bt("Lepas titik janggal ("+TUT.out.length+")",()=>rows.forEach(r=>{if(TUT.out.includes(r.id))r.cv=false}));
+}
+function buildSelOld(){
+  const B=$("tsel");B.innerHTML="";if(!TUT.sel)return;
+  mkEl("div",{className:"h",textContent:"Centang jenis yang ikut triangulasi, atau ketuk satu titik di peta untuk melepas/mengikutkannya. Lepas titik atap, lantai bangunan, tangga, dasar kolam: itu bukan permukaan tanah."},B);
+  const R=mkEl("div",{className:"row"},B),set=(f)=>{rows.forEach(f);chg();buildSel()};
+  types.forEach(t=>{const rs=rows.filter(r=>tf(r.t).id===t.id&&isFinite(num(r.z)));if(!rs.length)return;const k=rs.filter(incR).length;
+    const l=mkEl("label",{},R),c=mkEl("input",{type:"checkbox",checked:k>0},l),s=mkEl("span",{textContent:"●"});s.style.color=t.color;c.indeterminate=k>0&&k<rs.length;
+    l.append(" ",s,` ${t.name} (${k}/${rs.length})`);c.onchange=()=>set(r=>{if(rs.includes(r))r.cv=c.checked})});
+  const R2=mkEl("div",{className:"row"},B);
+  mkEl("button",{textContent:"Semua ikut",onclick:()=>set(r=>{delete r.cv})},R2);
+  mkEl("button",{textContent:"Lepas bangunan/tangga/kolam",onclick:()=>set(r=>{if(/gazebo|^lab|gudang|^bso$|tangga|kolam/i.test(tf(r.t).name))r.cv=false})},R2);
+  mkEl("button",{textContent:"Lepas titik janggal ("+TUT.out.length+")",onclick:()=>set(r=>{if(TUT.out.includes(r.id))r.cv=false})},R2);
+}
+$("tpick").onclick=()=>{TUT.sel=!TUT.sel;$("tsel").hidden=!TUT.sel;$("tpick").classList.toggle("on",TUT.sel);buildSel()};
+$("tcm").onchange=()=>{TUT.cm=$("tcm").checked;draw()};
+$("ttv").oninput=()=>{const v=num($("ttv").value);TUT.iv=v>0?v:0.125;TUT.q=0;draw()};
+$("tq").oninput=()=>{TUT.q=+$("tq").value;draw()};
+if(window.ResizeObserver)new ResizeObserver(setV).observe(wrap);else window.addEventListener("resize",setV);
+// ---------- simpan file: PDF, foto, HTML interaktif ----------
+const xs=t=>{$("xm").textContent=t};
+$("xbtn").onclick=()=>{const r=$("xrow");r.hidden=!r.hidden;$("xbtn").classList.toggle("on",!r.hidden)};
+const stamp=()=>"plotting-kkh-tahap"+step;
+async function dl(name,data){
+  try{
+    const cap=window.Capacitor;
+    if(cap&&cap.isNativePlatform&&cap.isNativePlatform()&&cap.Plugins&&cap.Plugins.Filesystem){
+      const blob=data instanceof Blob?data:new Blob([data]);
+      const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(blob)});
+      const w=await cap.Plugins.Filesystem.writeFile({path:name,data:b64,directory:"CACHE"});
+      await cap.Plugins.Share.share({title:name,url:w.uri,dialogTitle:"Simpan / bagikan "+name});
+      xs("Siap: "+name);return;
+    }
+    const d=CL&&CL.use?await CL.use("downloads"):null;
+    if(d){await d.save({filename:name,data});xs("Tersimpan: "+name);return}
+    if(CL&&CL.use){xs("Simpan file tidak tersedia di tampilan ini. Buka link artifact langsung di claude.ai (bukan pratinjau).");return}
+    const b=data instanceof Blob?data:new Blob([data]),a=document.createElement("a");
+    a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();xs("Diunduh: "+name);
+  }catch(e){xs(e&&e.code==="declined"?"Dibatalkan.":"Gagal menyimpan ("+((e&&(e.code||e.message))||"error")+")")}
+}
+const hex=c=>{c=c.replace("#","");if(c.length===3)c=c.replace(/./g,m=>m+m);return[0,2,4].map(i=>(parseInt(c.substr(i,2),16)/255).toFixed(3)).join(" ")};
+const f3=v=>(+v).toFixed(3);
+function pdfContent(inner){
+  const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+inner+'</svg>',"image/svg+xml");
+  const sc=72/25.4;let o=`q ${sc.toFixed(5)} 0 0 -${sc.toFixed(5)} 0 ${(PH*sc).toFixed(2)} cm\n`;
+  const paint=el=>{const f=el.getAttribute("fill")||"none",s=el.getAttribute("stroke")||"none";let p="";
+    if(f!=="none")p+=hex(f)+" rg\n";
+    if(s!=="none")p+=hex(s)+" RG\n"+f3(el.getAttribute("stroke-width")||1)+" w\n";
+    return[p,f!=="none"&&s!=="none"?"B":f!=="none"?"f":s!=="none"?"S":"n"]};
+  for(const el of doc.documentElement.children){
+    const t=el.tagName,A=n=>+el.getAttribute(n);
+    if(t==="rect"){const[p,op]=paint(el);o+=`${p}${f3(A("x"))} ${f3(A("y"))} ${f3(A("width"))} ${f3(A("height"))} re ${op}\n`}
+    else if(t==="circle"){const[p,op]=paint(el),x=A("cx"),y=A("cy"),r=A("r"),k=0.5523*r;
+      o+=`${p}${f3(x+r)} ${f3(y)} m ${f3(x+r)} ${f3(y+k)} ${f3(x+k)} ${f3(y+r)} ${f3(x)} ${f3(y+r)} c ${f3(x-k)} ${f3(y+r)} ${f3(x-r)} ${f3(y+k)} ${f3(x-r)} ${f3(y)} c ${f3(x-r)} ${f3(y-k)} ${f3(x-k)} ${f3(y-r)} ${f3(x)} ${f3(y-r)} c ${f3(x+k)} ${f3(y-r)} ${f3(x+r)} ${f3(y-k)} ${f3(x+r)} ${f3(y)} c ${op}\n`}
+    else if(t==="path"){const[p,op]=paint(el);let d="",cx=0,cy=0,sx=0,sy=0;const L=(a,b)=>{cx=a;cy=b;d+=`${f3(a)} ${f3(b)} l\n`};
+      (el.getAttribute("d").match(/[MmHhVvLlZz][^MmHhVvLlZz]*/g)||[]).forEach(seg=>{const c=seg[0],n=(seg.slice(1).match(/-?\d*\.?\d+(?:e-?\d+)?/gi)||[]).map(Number);
+        if(c==="M"){cx=sx=n[0];cy=sy=n[1];d+=`${f3(cx)} ${f3(cy)} m\n`;for(let i=2;i<n.length;i+=2)L(n[i],n[i+1])}
+        else if(c==="L"){for(let i=0;i<n.length;i+=2)L(n[i],n[i+1])}
+        else if(c==="h")L(cx+n[0],cy);else if(c==="v")L(cx,cy+n[0]);
+        else if(c==="H")L(n[0],cy);else if(c==="V")L(cx,n[0]);
+        else if(c==="Z"||c==="z"){d+="h\n";cx=sx;cy=sy}});
+      o+=p+d+op+"\n"}
+    else if(t==="text"){const fs=A("font-size"),txt=el.textContent.replace(/[^\x20-\xFF]/g,"?");
+      let ang=0;const tr=el.getAttribute("transform"),m=tr&&tr.match(/rotate\((-?[\d.]+)/);if(m)ang=+m[1]*Math.PI/180;
+      const c=Math.round(Math.cos(ang)*1e4)/1e4,s=Math.round(Math.sin(ang)*1e4)/1e4;
+      let w=0;if(el.getAttribute("text-anchor")==="end")w=[...txt].reduce((a,ch)=>a+(/[.,]/.test(ch)?0.278:0.556),0)*fs;
+      o+=`${hex(el.getAttribute("fill")||"#000")} rg\nBT /F1 ${f3(fs)} Tf ${c} ${s} ${s} ${-c} ${f3(A("x")-w*c)} ${f3(A("y")-w*s)} Tm (${txt.replace(/([\\()])/g,"\\$1")}) Tj ET\n`}
+  }
+  return o+"Q";
+}
+function makePDF(content){
+  const W=(PW*72/25.4).toFixed(2),H=(PH*72/25.4).toFixed(2);
+  const objs=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"];
+  let out="%PDF-1.4\n";const off=[];
+  objs.forEach((b,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${b}\nendobj\n`});
+  const x=out.length;
+  out+="xref\n0 6\n0000000000 65535 f \n"+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u;
+}
+$("xpdf").onclick=()=>{xs("Menyiapkan PDF...");try{dl(stamp()+".pdf",makePDF(pdfContent(draw(1))))}catch(e){xs("Gagal membuat PDF.")}};
+async function makePNG(n){
+  const W=4000,H=Math.round(W*PH/PW),k=$("boost").checked?4:1,keep=step;
+  step=n;let inner;try{inner=draw(k)}finally{step=keep}
+  const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PW} ${PH}" width="${W}" height="${H}" font-family="Helvetica, Arial, sans-serif">`+inner+"</svg>";
+  const u=URL.createObjectURL(new Blob([s],{type:"image/svg+xml"}));
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+  const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+  g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(im,0,0,W,H);URL.revokeObjectURL(u);
+  return new Promise(r=>c.toBlob(r,"image/png"));
+}
+async function savePNG(n){
+  xs("Menyiapkan foto tahap "+n+"...");
+  try{await dl("plotting-kkh-tahap"+n+".png",await makePNG(n))}catch(e){xs("Gagal membuat foto.")}
+}
+$("xpng").onclick=()=>savePNG(step);
+[1,2,3,4,5].forEach(n=>{$("xp"+n).onclick=()=>savePNG(n)});
+$("xpall").onclick=async()=>{for(const n of[1,2,3,4,5]){await savePNG(n);await new Promise(r=>setTimeout(r,400))}xs("Foto tahap 1-5 selesai disimpan.")};
+$("xhtml").onclick=()=>{
+  try{
+    const q=s=>document.querySelector(s).cloneNode(true),bar=q(".bar"),wrap=q("#wrap"),panel=q("#panel");
+    [[bar,"#steps"],[bar,"#info"],[bar,"#sv"],[bar,"#xm"],[wrap,"#g"],[wrap,"#tipg"],[panel,"#list"],[panel,"#msg"],[panel,"#llist"],[panel,"#lsel"],[panel,"#lhint"],[panel,"#tlist"],[panel,"#at"]].forEach(([r,s])=>{const e=r.querySelector(s);if(e)e.innerHTML=""});
+    bar.querySelector("#xrow").hidden=true;bar.querySelector("#trow").hidden=true;panel.hidden=true;wrap.querySelector("svg").removeAttribute("viewBox");
+    [bar,panel].forEach(r=>r.querySelectorAll(".on").forEach(e=>e.classList.remove("on")));
+    const init=JSON.stringify(curP()).replace(/</g,"\\u003c");
+    const html=`<!DOCTYPE html>\n<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Plotting Koordinat ke Grid</title><style>${document.querySelector("style").textContent}</style></head><body>${bar.outerHTML}${wrap.outerHTML}${panel.outerHTML}<script>window.__INIT=${init}<\/script><script id="app">${document.getElementById("app").textContent}<\/script></body></html>`;
+    dl(stamp()+".html",html);
+  }catch(e){xs("Gagal membuat file HTML.")}
+};
+// ---------- ekspor data: koordinat saja & proyek lengkap ----------
+const csvq=v=>{v=String(v==null?"":v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const nrm=s=>{const v=num(s);return isFinite(v)?String(v):String(s==null?"":s)};
+$("xcsv").onclick=()=>{
+  try{
+    const L=["Nama,X,Y,Z,Jenis"];
+    rows.forEach(r=>L.push([r.n,nrm(r.x),nrm(r.y),nrm(r.z),tf(r.t).name].map(csvq).join(",")));
+    dl("koordinat-kkh.csv","\uFEFF"+L.join("\r\n")+"\r\n");
+    xs(rows.length+" titik diekspor sebagai CSV.");
+  }catch(e){xs("Gagal membuat CSV.")}
+};
+$("xjson").onclick=()=>{
+  try{
+    const o=Object.assign({app:"plotting-koordinat-ke-grid",ver:1,exported:new Date().toISOString()},curP());
+    dl("proyek-kkh.json",JSON.stringify(o,null,1));
+    xs("Proyek lengkap (titik, jenis, garis, kontur, pengaturan) diekspor.");
+  }catch(e){xs("Gagal membuat JSON.")}
+};
+$("fjson").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    const p=JSON.parse(await f.text());
+    if(!p||typeof p.rows!=="string"||!Array.isArray(JSON.parse(p.rows)))throw 0;
+    hcommit();applyP(p);ensureIds();selD.clear();renderList();syncUI();draw();fit();save();hcommit();
+    xs("Proyek dibuka: "+rows.length+" titik.");
+  }catch(x){xs("File bukan proyek yang valid.")}
+};
+renderTypes();uiLine();renderLines();draw();fit();hreset();sv(p0?"Tersimpan di perangkat":"");
+</script></body></html>
